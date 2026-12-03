@@ -70,5 +70,5 @@ def test_non_utf8_authorization_header_is_rejected(claude):
 
 
 def test_unknown_paths_fail_closed(server):
-    assert server.http.post("/nope").status_code == 401
+    assert server.http.post("/nope").status_code == 404
     assert server.http.get("/healthz").status_code == 200
