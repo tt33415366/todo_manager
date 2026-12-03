@@ -5,7 +5,7 @@ from .activity import record
 from .actors import Actor
 from .common import require_text
 from .errors import NotFoundError, PermissionDenied, RuleViolation
-from .models import Activity, Project
+from .models import Activity, Project, Task
 
 
 def get_inbox(session: Session) -> Project:
@@ -54,7 +54,12 @@ def delete_project(session: Session, actor: Actor, project_id: int) -> None:
     if project.is_inbox:
         raise RuleViolation("The Inbox cannot be deleted")
     list_ids = [lst.id for lst in project.lists]
-    session.execute(delete(Activity).where(Activity.list_id.in_(list_ids)))
+    here = select(Task.id).where(Task.list_id.in_(list_ids))
+    session.execute(
+        delete(Activity).where(
+            Activity.list_id.in_(list_ids), Activity.task_id.is_(None) | Activity.task_id.in_(here)
+        )
+    )
     session.execute(delete(Activity).where(Activity.project_id == project.id, Activity.list_id.is_(None)))
     session.delete(project)
     session.flush()

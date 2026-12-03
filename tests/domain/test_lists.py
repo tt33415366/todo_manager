@@ -2,6 +2,7 @@ import warnings
 from datetime import date
 
 import pytest
+from sqlalchemy import select
 
 from todo_manager.domain.activity import for_list
 from todo_manager.domain.errors import NotFoundError, PermissionDenied, RuleViolation
@@ -15,8 +16,9 @@ from todo_manager.domain.lists import (
     query_lists,
     update_list,
 )
-from todo_manager.domain.models import ListStatus, TaskStatus
+from todo_manager.domain.models import Activity, ListStatus, TaskStatus
 from todo_manager.domain.projects import create_project
+from todo_manager.domain.tasks import defer_task, move_task
 
 
 def test_create_list_defaults_to_inbox_with_ordered_tasks(session, agent):
@@ -92,6 +94,20 @@ def test_progress_excludes_deferred_tasks(session, agent):
 
     assert progress(lst) == Progress(done=1, counted=3, deferred=1)
     assert progress(create_list(session, agent, "No Tasks")) is None
+
+
+def test_delete_list_keeps_history_of_tasks_moved_out(session, human, agent):
+    a = create_list(session, agent, "A", tasks=[TaskDraft("t"), TaskDraft("stay")])
+    b = create_list(session, agent, "B")
+    task = a.tasks[0]
+    defer_task(session, agent, task.id, "later")
+    move_task(session, agent, task.id, b.id)
+
+    delete_list(session, human, a.id)
+
+    rows = session.scalars(select(Activity).where(Activity.task_id == task.id).order_by(Activity.id))
+    assert [r.action for r in rows] == ["task.created", "task.deferred", "task.moved", "task.moved"]
+    assert session.scalars(select(Activity).where(Activity.detail == "stay")).first() is None
 
 
 def test_only_the_human_deletes_lists(session, human, agent):

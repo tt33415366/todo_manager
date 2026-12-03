@@ -144,7 +144,12 @@ def delete_list(session: Session, actor: Actor, list_id: int) -> None:
     if actor.is_agent:
         raise PermissionDenied("Only the Human can delete Lists")
     lst = get_list(session, list_id)
-    session.execute(delete(Activity).where(Activity.list_id == lst.id))
+    here = select(Task.id).where(Task.list_id == lst.id)
+    session.execute(
+        delete(Activity).where(
+            Activity.list_id == lst.id, Activity.task_id.is_(None) | Activity.task_id.in_(here)
+        )
+    )
     record(session, actor, "list.deleted", project_id=lst.project_id, detail=lst.title)
     session.delete(lst)
     session.flush()

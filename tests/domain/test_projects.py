@@ -73,6 +73,23 @@ def _seed_project(session, actor, name):
     return project, lst, task
 
 
+def test_delete_project_keeps_history_of_tasks_moved_out(session, human, agent):
+    from todo_manager.domain.lists import TaskDraft, create_list
+    from todo_manager.domain.tasks import defer_task, move_task
+
+    doomed = create_project(session, human, "Doomed")
+    a = create_list(session, agent, "A", project_id=doomed.id, tasks=[TaskDraft("t")])
+    b = create_list(session, agent, "B")
+    task = a.tasks[0]
+    defer_task(session, agent, task.id, "later")
+    move_task(session, agent, task.id, b.id)
+
+    delete_project(session, human, doomed.id)
+
+    rows = session.scalars(select(Activity).where(Activity.task_id == task.id).order_by(Activity.id))
+    assert [r.action for r in rows] == ["task.created", "task.deferred", "task.moved", "task.moved"]
+
+
 def test_delete_project_removes_its_lists_tasks_and_activity(session, human, agent):
     first, first_list, first_task = _seed_project(session, human, "First")
     second, second_list, second_task = _seed_project(session, agent, "Second")

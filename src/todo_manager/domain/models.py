@@ -88,7 +88,8 @@ class Activity(Base):
     at: Mapped[datetime] = mapped_column(default=utcnow)
     actor: Mapped[str] = mapped_column(String(200))
     action: Mapped[str] = mapped_column(String(50))
-    # Plain ids, not foreign keys: Activity outlives deleted Tasks.
+    # Activity rows are plain ids with no foreign keys, and history of a deleted
+    # List/Task may remain only for Tasks that were moved out first.
     project_id: Mapped[int | None] = mapped_column(index=True)
     list_id: Mapped[int | None] = mapped_column(index=True)
     task_id: Mapped[int | None] = mapped_column(index=True)
