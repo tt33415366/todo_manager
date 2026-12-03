@@ -1,3 +1,4 @@
+# Service functions validate before mutating, so a rejected call leaves the session unchanged.
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 

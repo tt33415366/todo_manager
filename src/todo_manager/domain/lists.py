@@ -1,3 +1,4 @@
+# Service functions validate before mutating, so a rejected call leaves the session unchanged.
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
