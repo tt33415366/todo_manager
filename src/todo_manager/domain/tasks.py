@@ -162,7 +162,7 @@ def move_task(
     source = task.parent_list
     target = get_list(session, target_list_id)
     if target.id == source.id:
-        raise RuleViolation("The Task is already in this List; reorder it instead")
+        raise RuleViolation("The Task is already in this List")
     require_open(source)
     require_open(target)
 

@@ -1,6 +1,7 @@
 import hashlib
 import hmac
 import secrets
+from datetime import timedelta
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -33,8 +34,10 @@ def verify_agent_token(session: Session, plaintext: str) -> AgentToken | None:
         select(AgentToken).where(AgentToken.token_hash == _hash(plaintext), AgentToken.revoked_at.is_(None))
     )
     if row is not None:
-        row.last_used_at = utcnow()
-        session.flush()
+        now = utcnow()
+        if row.last_used_at is None or now - row.last_used_at > timedelta(seconds=60):
+            row.last_used_at = now
+            session.flush()
     return row
 
 

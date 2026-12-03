@@ -1,3 +1,6 @@
+from datetime import timedelta
+
+from todo_manager.domain.models import utcnow
 from todo_manager.domain.tokens import (
     ensure_owner_token,
     issue_agent_token,
@@ -18,6 +21,20 @@ def test_issue_and_verify_agent_token(session):
     assert row.last_used_at is not None
     assert verify_agent_token(session, "wrong") is None
     assert list_agent_tokens(session) == [row]
+
+
+def test_last_used_at_is_throttled_to_once_a_minute(session):
+    row, plaintext = issue_agent_token(session, "claude@laptop")
+
+    verify_agent_token(session, plaintext)
+    first = row.last_used_at
+    verify_agent_token(session, plaintext)
+    assert row.last_used_at == first
+
+    stale = utcnow() - timedelta(minutes=2)
+    row.last_used_at = stale
+    verify_agent_token(session, plaintext)
+    assert row.last_used_at > stale
 
 
 def test_revoked_agent_token_is_rejected(session):

@@ -245,6 +245,11 @@ def test_add_tasks_clamps_out_of_range_positions(session, agent, lst):
     assert [t.position for t in lst.tasks] == [0, 1, 2, 3]
 
 
+def test_move_task_to_the_same_list_is_rejected_with_a_clear_message(session, agent, lst):
+    with pytest.raises(RuleViolation, match="^The Task is already in this List$"):
+        move_task(session, agent, lst.tasks[0].id, lst.id)
+
+
 def test_move_task_across_projects_records_each_projects_id(session, agent, lst):
     work = create_project(session, agent, "Work")
     target = create_list(session, agent, "T", project_id=work.id)
