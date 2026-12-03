@@ -14,6 +14,7 @@
   <nav>
     <a href="/" class="{{ 'active' if active == 'overview' }}">Overview</a>
     <a href="/history" class="{{ 'active' if active == 'history' }}">History</a>
+    <a href="/projects" class="{{ 'active' if active == 'projects' }}">Projects</a>
     <a href="/config" class="{{ 'active' if active == 'config' }}">Config</a>
   </nav>
   <form method="post" action="/logout"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="link" type="submit">Log out</button></form>

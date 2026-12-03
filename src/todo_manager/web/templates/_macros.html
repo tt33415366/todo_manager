@@ -1,0 +1,7 @@
+{% macro button(action, label, confirm=None, fields={}, css="") %}
+<form method="post" action="{{ action }}" class="inline"{% if confirm %} onsubmit='return confirm({{ confirm|tojson }})'{% endif %}>
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  {% for key, value in fields.items() %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+  <button type="submit" class="{{ css }}">{{ label }}</button>
+</form>
+{% endmacro %}

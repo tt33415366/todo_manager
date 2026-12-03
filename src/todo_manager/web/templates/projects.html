@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% from "_macros.html" import button with context %}
+{% block title %}Projects · ToDo Manager{% endblock %}
+{% block content %}
+<h1>Projects</h1>
+<form method="post" action="/projects" class="row">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input name="name" placeholder="New Project name" required maxlength="100">
+  <button type="submit">Create Project</button>
+</form>
+<table class="kv wide">
+  {% for project in projects %}
+  <tr>
+    <td>{{ project.name }}{% if project.is_inbox %} <span class="badge">built-in</span>{% endif %}
+        {% if project.archived %}<span class="badge deferred">archived</span>{% endif %}</td>
+    <td class="meta">{{ project.lists|length }} Lists</td>
+    <td class="actions">
+      {% if not project.is_inbox %}
+        {% if project.archived %}
+          {{ button("/projects/%d/archive"|format(project.id), "Unarchive", fields={"archived": "0"}, css="secondary") }}
+        {% else %}
+          {{ button("/projects/%d/archive"|format(project.id), "Archive", fields={"archived": "1"}, css="secondary") }}
+        {% endif %}
+        {{ button("/projects/%d/delete"|format(project.id), "Delete", confirm="Delete this Project and all its Lists permanently?", css="danger") }}
+      {% endif %}
+    </td>
+  </tr>
+  {% endfor %}
+</table>
+{% endblock %}

@@ -6,13 +6,14 @@ from fastapi.responses import RedirectResponse, Response
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.staticfiles import StaticFiles
 
+from ..domain.errors import DomainError, NotFoundError, PermissionDenied
 from .deps import LoginRequired
 from .render import WEB_DIR, render
 from .router import mutating, protected, public
 
 
 def install_web(app: FastAPI) -> None:
-    from . import config_page, history, lists, login, overview  # noqa: F401  (importing registers the routes)
+    from . import config_page, history, lists, login, overview, projects_page  # noqa: F401  (importing registers the routes)
 
     app.mount("/static", StaticFiles(directory=WEB_DIR / "static"), name="static")
     app.include_router(public)
@@ -33,6 +34,17 @@ def install_web(app: FastAPI) -> None:
         if request.method == "GET":
             return render(request, "error.html", status_code=404, message="Not Found")
         return render(request, "error.html", status_code=400, message="Invalid form data")
+
+    @app.exception_handler(DomainError)
+    async def domain_error(request: Request, exc: DomainError):
+        if isinstance(exc, NotFoundError):
+            status = 404
+        elif isinstance(exc, PermissionDenied):
+            status = 403
+        else:
+            status = 400
+        remaining = getattr(exc, "details", {}).get("remaining_tasks", [])
+        return render(request, "error.html", status_code=status, message=str(exc), remaining=remaining)
 
     @app.exception_handler(StarletteHTTPException)
     async def http_error(request: Request, exc: StarletteHTTPException):
