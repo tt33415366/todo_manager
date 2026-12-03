@@ -109,6 +109,71 @@ def test_cannot_add_or_move_into_a_closed_list(session, agent, lst):
         move_task(session, agent, lst.tasks[0].id, closed.id)
 
 
+def actions(session, task):
+    return [a.action for a in session.scalars(select(Activity).where(Activity.task_id == task.id).order_by(Activity.id))]
+
+
+def test_reopen_task_records_activity(session, agent, lst):
+    task = lst.tasks[0]
+    complete_task(session, agent, task.id)
+
+    reopen_task(session, agent, task.id)
+
+    assert actions(session, task)[-1] == "task.reopened"
+
+
+def test_task_retrospective_stays_editable_after_reopen(session, agent, lst):
+    task = lst.tasks[0]
+    complete_task(session, agent, task.id, retrospective="first")
+    reopen_task(session, agent, task.id)
+
+    update_task(session, agent, task.id, retrospective="second")
+
+    assert task.retrospective == "second"
+
+
+def test_completing_the_last_task_leaves_the_list_open(session, agent, lst):
+    for task in list(lst.tasks):
+        complete_task(session, agent, task.id)
+
+    assert lst.status == ListStatus.OPEN
+
+
+def test_cannot_add_or_move_into_an_abandoned_list(session, agent, lst):
+    abandoned = create_list(session, agent, "Abandoned")
+    abandoned.status = ListStatus.ABANDONED
+
+    with pytest.raises(RuleViolation):
+        add_tasks(session, agent, abandoned.id, [TaskDraft("x")])
+    with pytest.raises(RuleViolation):
+        move_task(session, agent, lst.tasks[0].id, abandoned.id)
+
+
+@pytest.mark.parametrize("operation", [
+    lambda s, a, t: start_task(s, a, t),
+    lambda s, a, t: complete_task(s, a, t),
+    lambda s, a, t: defer_task(s, a, t, "later"),
+    lambda s, a, t: reopen_task(s, a, t),
+])
+def test_task_transitions_are_rejected_in_a_done_list(session, agent, lst, operation):
+    task = lst.tasks[0]
+    lst.status = ListStatus.DONE
+
+    with pytest.raises(RuleViolation):
+        operation(session, agent, task.id)
+
+
+def test_reorder_task_clamps_out_of_range_positions(session, human, lst):
+    add_tasks(session, human, lst.id, [TaskDraft("c")])
+
+    reorder_task(session, human, lst.tasks[0].id, 99)
+    assert titles(lst) == ["b", "c", "a"]
+
+    reorder_task(session, human, lst.tasks[2].id, -5)
+    assert titles(lst) == ["a", "b", "c"]
+    assert [t.position for t in lst.tasks] == [0, 1, 2]
+
+
 def test_reorder_task(session, human, lst):
     add_tasks(session, human, lst.id, [TaskDraft("c")])
 
