@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}History · ToDo Manager{% endblock %}
+{% block content %}
+<h1>History</h1>
+<form method="get" action="/history" class="filters">
+  <select name="project_id">
+    <option value="">All Projects</option>
+    {% for project in projects %}
+    <option value="{{ project.id }}" {{ 'selected' if project.id == project_id }}>{{ project.name }}</option>
+    {% endfor %}
+  </select>
+  <input type="hidden" name="abandoned" value="0">
+  <label><input type="checkbox" name="abandoned" value="1" {{ 'checked' if abandoned }}> Show abandoned</label>
+  <button type="submit">Filter</button>
+</form>
+
+{% if not days %}
+<p class="empty">Nothing has been completed yet.</p>
+{% endif %}
+
+<div class="timeline">
+  {% set ns = namespace(year=None, month=None) %}
+  {% for day in days %}
+    {% if ns.year != day.day.year or ns.month != day.day.month %}
+      {% set ns.year = day.day.year %}{% set ns.month = day.day.month %}
+      <h2 class="month">{{ day.day.strftime('%B %Y') }}</h2>
+    {% endif %}
+    <h3 class="day">{{ day.day.isoformat() }} {{ day.day.strftime('%A') }}</h3>
+    {% for lst in day.lists %}
+    {% set p = progress(lst) %}
+    <article class="entry {{ 'abandoned' if lst.status == 'abandoned' else 'done' }}">
+      <a href="/lists/{{ lst.id }}">{{ lst.title }}</a>
+      <span class="badge {{ lst.status }}">{{ lst.status }}</span>
+      <span class="meta">{{ lst.project.name }} · {{ lst.closed_at|localtime('%H:%M') }} · {{ lst.closed_by }}
+        {% if p %} · {{ p.done }}/{{ p.counted }}{% if p.deferred %} · {{ p.deferred }} deferred{% endif %}{% endif %}</span>
+      {% if lst.status == 'abandoned' %}<p class="meta">Reason: {{ lst.abandon_reason }}</p>{% endif %}
+    </article>
+    {% endfor %}
+  {% endfor %}
+</div>
+{% endblock %}
