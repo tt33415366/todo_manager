@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Sign in · ToDo Manager{% endblock %}
+{% block content %}
+<section class="login">
+  <h1>ToDo Manager</h1>
+  {% if error %}<p class="error">{{ error }}</p>{% endif %}
+  <form method="post" action="/login">
+    <input type="hidden" name="next" value="{{ next }}">
+    <label for="token">Owner Token</label>
+    <input id="token" name="token" type="password" autocomplete="current-password" autofocus required>
+    <button type="submit">Sign in</button>
+  </form>
+  <p class="hint">The Owner Token is printed once when the server first starts. Lost it? Run <code>todo-manager reset-owner-token</code>.</p>
+</section>
+{% endblock %}
