@@ -22,7 +22,7 @@ On the first start the Owner Token is printed once; store it. The web UI opens i
 
 ## Configuration
 
-`serve` flags: `--host`, `--port`, `--data-dir`, `--config`, `--public-url`, `--no-browser`.
+`serve` flags: `--host`, `--port`, `--data-dir`, `--config`, `--public-url`, `--local-no-login`, `--no-browser`.
 
 The config file is TOML, by default `<data-dir>/config.toml`; it is generated with comments on first start if missing. Keys:
 
@@ -32,8 +32,9 @@ The config file is TOML, by default `<data-dir>/config.toml`; it is generated wi
 | `port` | `8866` | Port to listen on |
 | `public_url` | unset | URL Agents use to reach the server, e.g. `https://todo.example.com` |
 | `poll_interval_seconds` | `15` | How often open pages refresh |
+| `local_no_login` | `false` | Let a [Local request](CONTEXT.md) use the web UI without signing in (see Security model) |
 
-Unknown keys are rejected. Precedence: command-line flags > `TODO_MANAGER_*` environment variables (`TODO_MANAGER_HOST`, `TODO_MANAGER_PORT`, `TODO_MANAGER_PUBLIC_URL`, `TODO_MANAGER_POLL_INTERVAL_SECONDS`, `TODO_MANAGER_CONFIG`) > config file > defaults.
+Unknown keys are rejected. Precedence: command-line flags > `TODO_MANAGER_*` environment variables (`TODO_MANAGER_HOST`, `TODO_MANAGER_PORT`, `TODO_MANAGER_PUBLIC_URL`, `TODO_MANAGER_POLL_INTERVAL_SECONDS`, `TODO_MANAGER_LOCAL_NO_LOGIN`, `TODO_MANAGER_CONFIG`) > config file > defaults.
 
 The data directory is set only by `--data-dir` or `TODO_MANAGER_DATA_DIR` (default `~/.todo-manager`), because the config file lives inside it. It holds `config.toml`, `todo.db` and `session_secret`.
 
@@ -49,6 +50,7 @@ Session cookies get the `Secure` flag only when the request scheme is `https`. `
 ## Security model
 
 - The Owner Token signs the Human in to the web UI; each Agent has its own Agent Token, bound to a name and individually revocable.
+- With `local_no_login` on, a Local request (TCP peer is loopback and no `X-Forwarded-For`, `Forwarded` or `X-Forwarded-Host` header) is signed in automatically; CSRF checks still apply. It affects the web UI only; `/mcp` always needs an Agent Token. Anyone who can make direct connections from this machine, including other local programs and users, gets Human access. Settings changes on the Config page do not toggle it.
 - Tokens are stored only as SHA-256 hashes. Plaintext is shown once, when issued.
 - `uv run todo-manager reset-owner-token [--data-dir] [--config]` issues a new Owner Token, which also invalidates existing browser sessions.
 - Session cookies and CSRF tokens are signed with the key in `<data-dir>/session_secret`. Deleting it generates a new key and signs everyone out.

@@ -8,6 +8,7 @@ from starlette.staticfiles import StaticFiles
 
 from ..domain.errors import DomainError, NotFoundError, PermissionDenied
 from .deps import LoginRequired
+from .local import local_session
 from .render import WEB_DIR, render
 from .router import mutating, protected, public
 
@@ -15,6 +16,7 @@ from .router import mutating, protected, public
 def install_web(app: FastAPI) -> None:
     from . import config_page, history, list_forms, lists, login, overview, projects_page, setup_page, task_forms, tokens_page  # noqa: F401  (importing registers the routes)
 
+    app.middleware("http")(local_session)
     app.mount("/static", StaticFiles(directory=WEB_DIR / "static"), name="static")
     app.include_router(public)
     app.include_router(protected)

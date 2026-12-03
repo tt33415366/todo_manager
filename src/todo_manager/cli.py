@@ -35,6 +35,10 @@ def _build_parser() -> argparse.ArgumentParser:
     serve.add_argument("--data-dir", type=Path)
     serve.add_argument("--config", type=Path)
     serve.add_argument("--public-url")
+    serve.add_argument(
+        "--local-no-login", action="store_true", default=None,
+        help="Let requests from this machine use the web UI without signing in",
+    )
     serve.add_argument("--no-browser", action="store_true", help="Do not open the web UI in a browser")
 
     reset = commands.add_parser("reset-owner-token", help="Issue a new Owner Token")
@@ -75,7 +79,7 @@ def _open_ui(host: str, port: int) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     args = _build_parser().parse_args(argv)
-    cli = {key: getattr(args, key, None) for key in ("data_dir", "config", "host", "port", "public_url")}
+    cli = {key: getattr(args, key, None) for key in ("data_dir", "config", "host", "port", "public_url", "local_no_login")}
     try:
         settings = load_settings(cli=cli)
     except ConfigError as error:

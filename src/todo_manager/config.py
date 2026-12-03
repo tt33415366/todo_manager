@@ -8,7 +8,7 @@ from pathlib import Path
 
 ENV_PREFIX = "TODO_MANAGER_"
 DEFAULT_DATA_DIR = Path.home() / ".todo-manager"
-FILE_KEYS = {"host": str, "port": int, "public_url": str, "poll_interval_seconds": int}
+FILE_KEYS = {"host": str, "port": int, "public_url": str, "poll_interval_seconds": int, "local_no_login": bool}
 
 DEFAULT_CONFIG_TEXT = """\
 # todo-manager configuration.
@@ -26,6 +26,10 @@ port = 8866
 
 # How often open pages refresh, in seconds.
 poll_interval_seconds = 15
+
+# Let requests from this machine (not through a reverse proxy) use the web UI without signing in.
+# Remote devices still need the Owner Token. Agents on /mcp always need an Agent Token.
+local_no_login = false
 """
 
 
@@ -41,6 +45,7 @@ class Settings:
     port: int = 8866
     public_url: str | None = None
     poll_interval_seconds: int = 15
+    local_no_login: bool = False
     # Where each key's value came from: "cli", "env" or "file"; keys left at their default are absent.
     sources: Mapping[str, str] = field(default_factory=dict, compare=False)
 
@@ -63,7 +68,17 @@ def read_file_values(config_path: Path) -> dict[str, object]:
     return file_values
 
 
+_BOOLEANS = {"true": True, "1": True, "yes": True, "on": True, "false": False, "0": False, "no": False, "off": False}
+
+
 def parse_text_value(key: str, raw: object) -> object:
+    if FILE_KEYS[key] is bool:
+        if isinstance(raw, bool):
+            return raw
+        try:
+            return _BOOLEANS[str(raw).strip().lower()]
+        except KeyError:
+            raise ConfigError(f"Invalid value for {key}: {raw!r}") from None
     try:
         return FILE_KEYS[key](raw)
     except (TypeError, ValueError) as error:

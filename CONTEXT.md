@@ -69,6 +69,9 @@ A secret issued by the Human to one named Agent; it is that Agent's identity and
 **Owner Token**:
 The secret the Human uses to sign in to the web UI, generated on first start.
 
+**Local request**:
+A web UI request that connects directly from the machine the server runs on, not relayed by a proxy. When enabled in Settings, it is treated as the Human without an Owner Token.
+
 **Activity**:
 An append-only record of one change: what changed, which Actor made it, and when.
 _Avoid_: Event, audit entry

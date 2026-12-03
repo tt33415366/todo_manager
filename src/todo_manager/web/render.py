@@ -38,6 +38,7 @@ def make_templates() -> Jinja2Templates:
 def render(request: Request, name: str, /, status_code: int = 200, **context):
     context.setdefault("poll_seconds", request.app.state.settings.poll_interval_seconds)
     context.setdefault("status_code", status_code)
+    context.setdefault("auto_login", getattr(request.state, "auto_login", False))
     cookie = request.cookies.get(COOKIE, "")
     context.setdefault("csrf", csrf_token(request.app.state.session_secret, cookie) if cookie else "")
     return request.app.state.templates.TemplateResponse(request, name, context, status_code=status_code)
