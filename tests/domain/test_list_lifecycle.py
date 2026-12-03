@@ -16,6 +16,14 @@ def test_complete_list_rejects_unfinished_tasks(session, agent):
     assert error.value.details == {"remaining_tasks": [{"id": lst.tasks[1].id, "title": "b", "status": "open"}]}
 
 
+def test_completing_the_last_task_leaves_the_list_open(session, agent):
+    lst = create_list(session, agent, "L", tasks=[TaskDraft("a")])
+
+    complete_task(session, agent, lst.tasks[0].id)
+
+    assert lst.status == "open"
+
+
 def test_rejected_complete_list_leaves_the_list_open(session, agent):
     lst = create_list(session, agent, "L", tasks=[TaskDraft("a")])
 

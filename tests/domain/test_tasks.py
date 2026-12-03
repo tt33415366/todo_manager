@@ -4,8 +4,9 @@ import pytest
 from sqlalchemy import select
 
 from todo_manager.domain.errors import PermissionDenied, RuleViolation
-from todo_manager.domain.lists import TaskDraft, create_list
+from todo_manager.domain.lists import TaskDraft, create_list, update_list
 from todo_manager.domain.models import Activity, ListStatus
+from todo_manager.domain.projects import create_project
 from todo_manager.domain.tasks import (
     add_tasks,
     claim_notice,
@@ -214,3 +215,58 @@ def test_agents_delete_only_their_own_open_tasks(session, human, agent, other_ag
 
     delete_task(session, agent, lst.tasks[0].id)
     assert titles(lst) == ["theirs"]
+
+
+def test_another_agent_can_complete_and_update_an_in_progress_task(session, agent, other_agent, lst):
+    task = lst.tasks[0]
+    start_task(session, agent, task.id)
+
+    update_task(session, other_agent, task.id, title="renamed")
+    complete_task(session, other_agent, task.id)
+
+    assert (task.title, task.status, task.completed_by) == ("renamed", "done", "agent:codex")
+
+
+def test_reopen_deferred_task_returns_it_to_open(session, agent, lst):
+    task = lst.tasks[0]
+    defer_task(session, agent, task.id, "later")
+
+    reopen_task(session, agent, task.id)
+
+    assert (task.status, task.defer_reason) == ("open", "")
+    assert actions(session, task)[-1] == "task.reopened"
+
+
+def test_add_tasks_clamps_out_of_range_positions(session, agent, lst):
+    add_tasks(session, agent, lst.id, [TaskDraft("first")], position=-5)
+    add_tasks(session, agent, lst.id, [TaskDraft("last")], position=99)
+
+    assert titles(lst) == ["first", "a", "b", "last"]
+    assert [t.position for t in lst.tasks] == [0, 1, 2, 3]
+
+
+def test_move_task_across_projects_records_each_projects_id(session, agent, lst):
+    work = create_project(session, agent, "Work")
+    target = create_list(session, agent, "T", project_id=work.id)
+    task = lst.tasks[0]
+
+    move_task(session, agent, task.id, target.id)
+
+    moved = session.scalars(
+        select(Activity).where(Activity.task_id == task.id, Activity.action == "task.moved").order_by(Activity.id)
+    ).all()
+    assert [(a.detail, a.project_id) for a in moved] == [
+        ("moved from L", work.id),
+        ("moved to T", lst.project_id),
+    ]
+
+
+def test_retrospectives_stay_editable_on_done_list_and_task(session, agent, lst):
+    task = lst.tasks[0]
+    complete_task(session, agent, task.id, retrospective="first")
+    lst.status = ListStatus.DONE
+
+    update_task(session, agent, task.id, retrospective="second")
+    update_list(session, agent, lst.id, retrospective="list retro")
+
+    assert (task.retrospective, lst.retrospective) == ("second", "list retro")
