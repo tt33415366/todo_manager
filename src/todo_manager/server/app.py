@@ -2,7 +2,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from sqlalchemy import Engine
-from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.orm import sessionmaker
 
 from ..config import Settings
 from ..domain.db import init_db, make_engine, sqlite_url
@@ -39,9 +39,7 @@ def create_app(settings: Settings, engine: Engine | None = None) -> FastAPI:
     settings.data_dir.mkdir(parents=True, exist_ok=True)
     engine = engine or make_engine(sqlite_url(settings.data_dir))
     init_db(engine)
-    with Session(engine) as session:
-        secret = load_secret(session)
-        session.commit()
+    secret = load_secret(settings.data_dir)
     session_factory = sessionmaker(engine)
 
     mcp = build_mcp(session_factory)

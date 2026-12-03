@@ -236,13 +236,13 @@ git commit -m "fix: keep query on login redirect, error page for bad ids, cleare
 - Test: `tests/web/test_web_csrf.py` (new)
 
 **Interfaces:**
-- Produces in `session.py`: `COOKIE`, `MAX_AGE`, `load_secret(session) -> bytes` (creates and stores a random secret in `Setting` key `session_secret` if absent), `make_cookie(session, secret, now=None) -> str | None`, `is_owner(session, secret, cookie_value, now=None) -> bool`, `csrf_token(secret, cookie_value) -> str`, `csrf_valid(secret, cookie_value, token) -> bool`.
+- Produces in `session.py`: `COOKIE`, `MAX_AGE`, `load_secret(data_dir: Path) -> bytes` (reads or atomically creates the file `<data_dir>/session_secret`, hex of 32 random bytes; the secret is deliberately not stored in the database), `make_cookie(session, secret, now=None) -> str | None`, `is_owner(session, secret, cookie_value, now=None) -> bool`, `csrf_token(secret, cookie_value) -> str`, `csrf_valid(secret, cookie_value, token) -> bool`.
 - Produces in `router.py`: `mutating` (an `APIRouter` whose dependencies are `require_owner` then `require_csrf`).
 - Produces in templates: variable `csrf` (hex string; empty when not signed in) in every `render()` context.
 - Produces in tests: fixture `owner` with `.post(path, headers=None, **form)` (adds the CSRF field), `.get(path)`, `.csrf`.
 - `app.state.session_secret: bytes`, set in `create_app`.
 
-Design: cookie value is `<expires_unix>.<hmac_sha256_hex>` where the HMAC key is the server secret and the message is `session:<expires>:<stored owner token hash>`. So it expires on the server side, it cannot be forged from a leaked database copy alone, and resetting the Owner Token invalidates it. The CSRF token is `HMAC(secret, "csrf:" + cookie_value)`, so it is bound to the session.
+Design: cookie value is `<expires_unix>.<hmac_sha256_hex>` where the HMAC key is the server secret (kept in `<data_dir>/session_secret`, outside the database) and the message is `session:<expires>:<stored owner token hash>`. So it expires on the server side, it cannot be forged from a leaked database copy alone, and resetting the Owner Token invalidates it. The CSRF token is `HMAC(secret, "csrf:" + cookie_value)`, so it is bound to the session.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -374,6 +374,8 @@ import hmac
 import secrets
 import time
 
+from pathlib import Path
+
 from sqlalchemy.orm import Session
 
 from ..domain.models import Setting
@@ -381,17 +383,22 @@ from ..domain.tokens import OWNER_TOKEN_KEY
 
 COOKIE = "todo_manager_session"
 MAX_AGE = 30 * 24 * 3600
-SECRET_KEY = "session_secret"
+SECRET_FILE = "session_secret"
 
 
-def load_secret(session: Session) -> bytes:
-    """The server-side key for session cookies and CSRF tokens; created on first use and stored in the database."""
-    row = session.get(Setting, SECRET_KEY)
-    if row is None:
-        row = Setting(key=SECRET_KEY, value=secrets.token_hex(32))
-        session.add(row)
-        session.flush()
-    return bytes.fromhex(row.value)
+def load_secret(data_dir: Path) -> bytes:
+    """The key for session cookies and CSRF tokens, kept in a file next to (not inside) the database."""
+    path = data_dir / SECRET_FILE
+    try:
+        with open(path, "x", encoding="ascii") as handle:
+            handle.write(secrets.token_hex(32))
+        try:
+            path.chmod(0o600)
+        except OSError:
+            pass
+    except FileExistsError:
+        pass
+    return bytes.fromhex(path.read_text(encoding="ascii").strip())
 
 
 def _mac(secret: bytes, message: str) -> str:
@@ -410,10 +417,9 @@ def is_owner(session: Session, secret: bytes, cookie_value: str | None, now: flo
     if not cookie_value:
         return False
     expires_text, _, mac = cookie_value.partition(".")
-    try:
-        expires = int(expires_text)
-    except ValueError:
+    if not (expires_text.isascii() and expires_text.isdigit()) or str(int(expires_text)) != expires_text:
         return False
+    expires = int(expires_text)
     if expires <= (time.time() if now is None else now):
         return False
     owner = session.get(Setting, OWNER_TOKEN_KEY)
@@ -518,12 +524,10 @@ def logout():
 `src/todo_manager/server/app.py`: after `init_db(engine)` add
 
 ```python
-    with Session(engine) as session:
-        secret = load_secret(session)
-        session.commit()
+    secret = load_secret(settings.data_dir)
 ```
 
-with imports `from sqlalchemy.orm import Session, sessionmaker` and `from ..web.session import load_secret`, and set `app.state.session_secret = secret` next to the other `app.state` assignments.
+with the import `from ..web.session import load_secret`, and set `app.state.session_secret = secret` next to the other `app.state` assignments.
 
 Then run `rg "session_value" src tests` and remove any remaining use (the old function is gone).
 

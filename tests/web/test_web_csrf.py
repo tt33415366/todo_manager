@@ -3,18 +3,29 @@ import time
 
 from sqlalchemy.orm import Session
 
+from todo_manager.domain.models import Setting
 from todo_manager.web.session import COOKIE, MAX_AGE, csrf_token, csrf_valid, load_secret, make_cookie
 
 
-def test_secret_is_created_once_and_persists(web):
-    with Session(web.engine) as session:
-        first = load_secret(session)
-        session.commit()
-    with Session(web.engine) as session:
-        second = load_secret(session)
+def test_secret_lives_in_a_file_not_the_database(web):
+    path = web.settings.data_dir / "session_secret"
+    first = load_secret(web.settings.data_dir)
+    second = load_secret(web.settings.data_dir)
 
+    assert path.is_file() and re.fullmatch(r"[0-9a-f]{64}", path.read_text().strip())
     assert first == second and len(first) == 32
     assert web.app.state.session_secret == first
+    with Session(web.engine) as session:
+        assert session.get(Setting, "session_secret") is None
+
+
+def test_non_canonical_expiry_is_rejected(web):
+    web.http.post("/login", data={"token": web.owner_token})
+    expires, _, mac = web.http.cookies[COOKIE].partition(".")
+
+    for variant in (f"+{expires}", f" {expires}", f"0{expires}", f"{expires[:5]}_{expires[5:]}"):
+        assert web.http.get("/", headers={"Cookie": f'{COOKIE}="{variant}.{mac}"'}).status_code == 303
+    assert web.http.get("/", headers={"Cookie": f"{COOKIE}={expires}.{mac}"}).status_code == 200
 
 
 def test_cookie_has_an_expiry_and_a_signature(web):

@@ -2,6 +2,7 @@ import hashlib
 import hmac
 import secrets
 import time
+from pathlib import Path
 
 from sqlalchemy.orm import Session
 
@@ -10,17 +11,22 @@ from ..domain.tokens import OWNER_TOKEN_KEY
 
 COOKIE = "todo_manager_session"
 MAX_AGE = 30 * 24 * 3600
-SECRET_KEY = "session_secret"
+SECRET_FILE = "session_secret"
 
 
-def load_secret(session: Session) -> bytes:
-    """The server-side key for session cookies and CSRF tokens; created on first use and stored in the database."""
-    row = session.get(Setting, SECRET_KEY)
-    if row is None:
-        row = Setting(key=SECRET_KEY, value=secrets.token_hex(32))
-        session.add(row)
-        session.flush()
-    return bytes.fromhex(row.value)
+def load_secret(data_dir: Path) -> bytes:
+    """The key for session cookies and CSRF tokens, kept in a file next to (not inside) the database."""
+    path = data_dir / SECRET_FILE
+    try:
+        with open(path, "x", encoding="ascii") as handle:
+            handle.write(secrets.token_hex(32))
+        try:
+            path.chmod(0o600)
+        except OSError:
+            pass
+    except FileExistsError:
+        pass
+    return bytes.fromhex(path.read_text(encoding="ascii").strip())
 
 
 def _mac(secret: bytes, message: str) -> str:
@@ -39,10 +45,9 @@ def is_owner(session: Session, secret: bytes, cookie_value: str | None, now: flo
     if not cookie_value:
         return False
     expires_text, _, mac = cookie_value.partition(".")
-    try:
-        expires = int(expires_text)
-    except ValueError:
+    if not (expires_text.isascii() and expires_text.isdigit()) or str(int(expires_text)) != expires_text:
         return False
+    expires = int(expires_text)
     if expires <= (time.time() if now is None else now):
         return False
     owner = session.get(Setting, OWNER_TOKEN_KEY)

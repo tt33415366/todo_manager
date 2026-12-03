@@ -6,3 +6,5 @@ The system has exactly one Human owner and no user accounts. Agents may connect 
 
 - Adding a second Human later means introducing accounts and permissions, not just another token type.
 - Tokens are stored only as hashes, so an Agent Token can be shown to the Human once, at issue time.
+- Web sessions are signed with a key kept in `<data_dir>/session_secret`, not in the database. Restoring only the database from a backup signs the Human out, but a leaked database copy can never forge a session.
+- Logout only clears the browser cookie; a stolen cookie stays valid until its expiry or `reset-owner-token`.
