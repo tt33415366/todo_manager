@@ -1,0 +1,91 @@
+# ToDo Manager
+
+A personal work tracker shared by one human owner and their agents, used to plan work as Lists of Tasks and to look back on finished work through retrospectives.
+
+## Structure
+
+**Project**:
+A long-lived grouping of related Lists. Has no Deadline or Retrospective of its own.
+_Avoid_: Workspace, folder, category
+
+**Archived**:
+A Project hidden from the overview because its work has ended; its Done Lists still appear in history.
+
+**Inbox**:
+The built-in default Project that holds Lists created without choosing a Project.
+
+**List**:
+A unit of work with a goal, belonging to exactly one Project and optionally broken into Tasks; a List with no Tasks is itself a single to-do item.
+_Avoid_: ToDo List, checklist, plan
+
+**Task**:
+One step within a List. Tasks have no sub-tasks.
+_Avoid_: Item, subtask, step, todo
+
+## Status
+
+**Open**:
+A List or Task that is not finished. For a Task, also means not yet started.
+
+**In progress**:
+A Task that some Actor is currently working on. Lists have no In progress status.
+
+**Done**:
+A List or Task that has been completed. A List can only be Done when every Task in it is Done or Deferred.
+
+**Deferred**:
+A Task deliberately not done in this List, with a stated reason; it does not block the List from being Done and may be reopened or moved to another List later.
+_Avoid_: Cancelled, postponed, skipped
+
+**Abandoned**:
+A List given up as a whole, with a stated reason.
+_Avoid_: Cancelled, dropped
+
+**Move**:
+Relocating a Task to another Open List, or a List to another Project; the item keeps its identity and history, and a Deferred Task becomes Open.
+
+**Reopen**:
+Returning a Done, Deferred, or Abandoned item to Open; its Retrospective is kept.
+
+**Progress**:
+For a List with Tasks, the count of Done Tasks over all Tasks that are not Deferred.
+
+## Actors and history
+
+**Actor**:
+Whoever performs a change — either the Human or a named Agent.
+
+**Human**:
+The single owner of the system, acting through the web UI.
+_Avoid_: User, admin
+
+**Agent**:
+An AI program acting on Lists and Tasks through the MCP service, possibly from a remote device, identified by the name bound to its Agent Token.
+_Avoid_: Bot, client
+
+**Agent Token**:
+A secret issued by the Human to one named Agent; it is that Agent's identity and can be revoked.
+
+**Owner Token**:
+The secret the Human uses to sign in to the web UI, generated on first start.
+
+**Activity**:
+An append-only record of one change: what changed, which Actor made it, and when.
+_Avoid_: Event, audit entry
+
+## Content and time
+
+**Brief**:
+A short statement written before work starts on a List or Task: its goal and context.
+_Avoid_: Introduction, description, summary
+
+**Retrospective**:
+A written look-back on a finished List or Task: what happened, what was learned. Required from an Agent marking a List Done; encouraged but optional for Tasks and for the Human.
+_Avoid_: Review, summary, postmortem
+
+**Deadline**:
+An optional due date (day precision) on a List or Task.
+_Avoid_: Due time, ETA
+
+**Overdue**:
+A List or Task whose Deadline has passed while it is not yet Done.

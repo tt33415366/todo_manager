@@ -1,0 +1,69 @@
+# ToDo Manager — Specification
+
+Vocabulary is defined in [CONTEXT.md](../CONTEXT.md). Authentication rationale is in [ADR 0001](adr/0001-token-only-auth-single-owner.md).
+
+## Users, network, auth
+
+- One Human owner using the web UI; any number of Agents using MCP, possibly from remote devices.
+- Both the web UI and MCP are network-reachable and token-protected:
+  - The Human signs in to the UI once with the Owner Token; a cookie keeps the session.
+  - Each Agent has its own Agent Token, bound to a name at issue time and individually revocable. The name on every Activity comes from the token, never from the Agent's own claim.
+- Tokens are stored only as hashes. The Owner Token is printed once on first start; `todo-manager reset-owner-token` issues a new one.
+- No built-in TLS; deployments use Tailscale or a reverse proxy (documented).
+
+## Structure and status
+
+- Fixed three levels: Project → List → Task. Tasks have no sub-tasks and no dependencies; they are ordered within a List (move up / move down).
+- A built-in `Inbox` Project receives Lists created without a Project. Projects have only an `archived` flag — no Deadline, no Retrospective.
+- Task status: `open`, `in_progress`, `done`, `deferred` (reason required).
+  - `in_progress` is a soft marker, not a lock: anyone may still change the Task, but the response notes "currently being worked on by X".
+- List status: `open`, `done`, `abandoned` (reason required).
+  - A List can become `done` only when every Task is `done` or `deferred`; otherwise the request is rejected with the remaining Tasks listed.
+  - Completing the last Task never auto-completes the List; the Agent is prompted to write the Retrospective and close it.
+  - A List with no Tasks can be marked `done` directly.
+  - Tasks cannot be added to, or moved into, a List that is not `open`.
+- Progress = done ÷ (all Tasks − deferred), with the deferred count shown separately, e.g. `5/8 · 2 deferred`. Lists without Tasks show only their status.
+- Reopen: `done`, `deferred` and `abandoned` items can return to `open`; the Retrospective is kept and stays editable. Each reopen is an Activity.
+- Move: a Task moves to another `open` List, or a List moves to another Project. Identity and history are kept, a "moved from X" Activity is added, and a `deferred` Task becomes `open`.
+- Delete: an Agent may delete only Tasks it created that are still `open`. All other deletion is done by the Human in the UI and is a hard delete.
+- Deadline: optional, day precision, on Lists and Tasks. An unfinished item past its Deadline is shown as Overdue; nothing else happens automatically.
+- Created and completed timestamps are recorded automatically; every change is an append-only Activity (what, which Actor, when).
+
+## Content
+
+- Every List and Task has a Brief (written before work, optional) and a Retrospective (written after), both Markdown.
+- An Agent marking a List `done` must supply a Retrospective. For Tasks it is encouraged, not required. The Human may skip it in the UI.
+- Retrospective template (guidance in tool descriptions only, not validated): **Outcome**, **Deviations** (vs. the Brief, and why), **Lessons**, **Follow-ups**. Follow-ups are text only; nothing is created automatically.
+
+## MCP
+
+- Streamable HTTP transport, bearer Agent Token, tools only (no resources or prompts).
+- Tools:
+  - Project: `list_projects`, `create_project`
+  - List: `list_lists` (filter by Project and status), `get_list` (includes Tasks), `create_list` (may include Tasks), `update_list` (Brief, Deadline, Project), `complete_list` (Retrospective required), `abandon_list` (reason required), `reopen_list`
+  - Task: `add_tasks` (append or insert at a position), `update_task`, `start_task`, `complete_task` (Retrospective optional), `defer_task` (reason required), `reopen_task`, `move_task`, `delete_task`
+- A single workflow text (when to create a List, when to start / complete / defer, the Retrospective template) is used both as the MCP `instructions` field and as a copyable snippet on the setup guide page. Per-tool usage lives in tool descriptions only.
+
+## Web UI
+
+Server-rendered (Jinja2 + HTMX). Overview and List detail poll every `poll_interval_seconds` (default 15) and refresh only the card area.
+
+- **Overview**: `open` Lists only, grouped by Project, archived Projects hidden. Within a group, sorted by Deadline ascending with Overdue first and no-Deadline last. Each card shows Progress, Deadline, and which Tasks are `in_progress` and by whom.
+- **History**: vertical timeline grouped by completion day, with year/month headers at boundaries. `abandoned` Lists are shown greyed with their reason and can be hidden with a toggle. Filter by Project. Clicking a List shows its Brief, Retrospective, every Task with status and Retrospective, and the List's Activity.
+- **Tokens**: issue and revoke Agent Tokens.
+- **Setup guide**:
+  - Issuing an Agent Token happens here; right after issue, every snippet contains the real token, with a warning that it cannot be shown again. On later visits snippets show `<YOUR_AGENT_TOKEN>`. The Tokens page's "Issue" action leads here.
+  - Tabs for Cursor (`mcp.json`), Claude Code (`claude mcp add --transport http ... --header`), Codex CLI (`~/.codex/config.toml`) and generic JSON, each with a copy button. Claude Desktop is out of scope for now.
+  - Server address picker with candidates: `public_url` (if set), the address the browser is using, every local interface IPv4 address and the hostname (via `psutil`), Tailscale IP and MagicDNS name (only if the `tailscale` CLI is found), and a custom input. Default: `public_url`, else the browser's address, else the first non-loopback address when the browser's address is loopback. The choice is remembered in browser localStorage, never written to the config file.
+  - Warnings when the chosen address is loopback, or when the server listens only on loopback (`host = 127.0.0.1`), since remote Agents cannot connect.
+  - The copyable Agent workflow text (for `AGENTS.md`, Cursor rules, `CLAUDE.md`).
+- **Config**: read-only view of the effective configuration.
+
+## Tech stack and operation
+
+- Python, managed with `uv`. One FastAPI process serves both the UI and MCP (official MCP Python SDK). SQLite via SQLAlchemy.
+- `todo-manager serve [--host] [--port] [--data-dir] [--config]`.
+- Config file: TOML, default `<data-dir>/config.toml`, generated with comments on first start if missing. Keys: `host`, `port`, `public_url`, `poll_interval_seconds`. Tokens never go in the file.
+  - `data_dir` is set only by `--data-dir` or `TODO_MANAGER_DATA_DIR` (default `~/.todo-manager`), because the config file itself lives inside it.
+- Precedence: command-line flags > `TODO_MANAGER_*` environment variables > config file > defaults.
+- Backup: copy the SQLite file.
