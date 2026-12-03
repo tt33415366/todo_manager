@@ -1,4 +1,4 @@
-import pytest
+﻿import pytest
 
 from todo_manager.config import ConfigError, load_settings
 
@@ -59,3 +59,47 @@ def test_unknown_key_is_rejected(tmp_path):
 def test_invalid_port_is_rejected(tmp_path):
     with pytest.raises(ConfigError, match="port"):
         load_settings(cli={"data_dir": tmp_path}, env={"TODO_MANAGER_PORT": "abc"})
+
+
+def test_invalid_toml_is_wrapped(tmp_path):
+    (tmp_path / "config.toml").write_text("port = = 1\n", encoding="utf-8")
+    with pytest.raises(ConfigError, match="config.toml"):
+        load_settings(cli={"data_dir": tmp_path}, env={})
+
+
+@pytest.mark.parametrize(
+    "line, key",
+    [
+        ("port = 9000.7", "port"),
+        ("port = true", "port"),
+        ("host = 5", "host"),
+        ('public_url = ["a"]', "public_url"),
+        ('poll_interval_seconds = "15"', "poll_interval_seconds"),
+    ],
+)
+def test_file_values_must_have_exact_types(tmp_path, line, key):
+    (tmp_path / "config.toml").write_text(line + "\n", encoding="utf-8")
+    with pytest.raises(ConfigError, match=key):
+        load_settings(cli={"data_dir": tmp_path}, env={})
+
+
+@pytest.mark.parametrize(
+    "env, key",
+    [
+        ({"TODO_MANAGER_PORT": "0"}, "port"),
+        ({"TODO_MANAGER_PORT": "65536"}, "port"),
+        ({"TODO_MANAGER_POLL_INTERVAL_SECONDS": "0"}, "poll_interval_seconds"),
+    ],
+)
+def test_out_of_range_values_are_rejected(tmp_path, env, key):
+    with pytest.raises(ConfigError, match=key):
+        load_settings(cli={"data_dir": tmp_path}, env=env)
+
+
+def test_os_error_is_wrapped(tmp_path):
+    blocker = tmp_path / "blocker"
+    blocker.write_text("x", encoding="utf-8")
+    with pytest.raises(ConfigError, match="blocker"):
+        load_settings(cli={"data_dir": blocker / "sub"}, env={})
+    with pytest.raises(ConfigError, match="test_os_error_is_wrapped0"):
+        load_settings(cli={"data_dir": tmp_path, "config": tmp_path}, env={})

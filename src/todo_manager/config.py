@@ -1,4 +1,4 @@
-import os
+﻿import os
 import tomllib
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -52,32 +52,47 @@ def load_settings(
         cli.get("config") or env.get(ENV_PREFIX + "CONFIG") or data_dir / "config.toml"
     ).expanduser()
 
-    if not config_path.exists():
-        config_path.parent.mkdir(parents=True, exist_ok=True)
-        config_path.write_text(DEFAULT_CONFIG_TEXT, encoding="utf-8")
-    with config_path.open("rb") as file:
-        file_values = tomllib.load(file)
+    try:
+        if not config_path.exists():
+            config_path.parent.mkdir(parents=True, exist_ok=True)
+            config_path.write_text(DEFAULT_CONFIG_TEXT, encoding="utf-8")
+        with config_path.open("rb") as file:
+            file_values = tomllib.load(file)
+    except OSError as error:
+        raise ConfigError(f"Cannot read or create {config_path}: {error}") from error
+    except tomllib.TOMLDecodeError as error:
+        raise ConfigError(f"Invalid TOML in {config_path}: {error}") from error
 
     unknown = sorted(set(file_values) - set(FILE_KEYS))
     if unknown:
         raise ConfigError(f"Unknown keys in {config_path}: {', '.join(unknown)}")
 
     values: dict[str, object] = {}
-    for key, convert in FILE_KEYS.items():
+    for key, expected in FILE_KEYS.items():
         env_value = env.get(ENV_PREFIX + key.upper())
+        from_file = False
         if key in cli:
             raw = cli[key]
         elif env_value is not None:
             raw = env_value
         elif key in file_values:
             raw = file_values[key]
+            from_file = True
         else:
             continue
-        try:
-            values[key] = convert(raw)
-        except (TypeError, ValueError) as error:
-            raise ConfigError(f"Invalid value for {key}: {raw!r}") from error
+        if from_file:
+            if type(raw) is not expected:
+                raise ConfigError(f"Invalid value for {key} in {config_path}: expected {expected.__name__}, got {raw!r}")
+            values[key] = raw
+        else:
+            try:
+                values[key] = expected(raw)
+            except (TypeError, ValueError) as error:
+                raise ConfigError(f"Invalid value for {key}: {raw!r}") from error
 
+    for key, minimum, maximum in (("port", 1, 65535), ("poll_interval_seconds", 1, None)):
+        if key in values and not (minimum <= values[key] <= (maximum or values[key])):
+            raise ConfigError(f"Invalid value for {key}: {values[key]!r} (must be >= {minimum}" + (f" and <= {maximum})" if maximum else ")"))
     if not values.get("public_url"):
         values.pop("public_url", None)
 
