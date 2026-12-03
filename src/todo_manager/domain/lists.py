@@ -9,7 +9,7 @@ from .activity import record
 from .actors import Actor
 from .common import UNSET, require_text
 from .errors import NotFoundError, PermissionDenied, RuleViolation
-from .models import Activity, List, ListStatus, Task, TaskStatus
+from .models import Activity, List, ListStatus, Task, TaskStatus, utcnow
 from .projects import get_inbox, get_project
 
 
@@ -155,3 +155,50 @@ def progress(lst: List) -> Progress | None:
     done = sum(task.status == TaskStatus.DONE for task in lst.tasks)
     deferred = sum(task.status == TaskStatus.DEFERRED for task in lst.tasks)
     return Progress(done=done, counted=len(lst.tasks) - deferred, deferred=deferred)
+
+
+def complete_list(session: Session, actor: Actor, list_id: int, retrospective: str = "") -> List:
+    lst = get_list(session, list_id)
+    require_open(lst)
+    remaining = [task for task in lst.tasks if task.status in (TaskStatus.OPEN, TaskStatus.IN_PROGRESS)]
+    if remaining:
+        raise RuleViolation(
+            "The List has unfinished Tasks; complete or defer them first",
+            {"remaining_tasks": [{"id": t.id, "title": t.title, "status": str(t.status)} for t in remaining]},
+        )
+    if actor.is_agent and not retrospective.strip():
+        raise RuleViolation("A Retrospective is required to complete a List")
+    if retrospective.strip():
+        lst.retrospective = retrospective
+    lst.status = ListStatus.DONE
+    lst.closed_at = utcnow()
+    lst.closed_by = actor.label
+    record(session, actor, "list.completed", project_id=lst.project_id, list_id=lst.id)
+    session.flush()
+    return lst
+
+
+def abandon_list(session: Session, actor: Actor, list_id: int, reason: str) -> List:
+    reason = require_text(reason, "reason")
+    lst = get_list(session, list_id)
+    require_open(lst)
+    lst.status = ListStatus.ABANDONED
+    lst.abandon_reason = reason
+    lst.closed_at = utcnow()
+    lst.closed_by = actor.label
+    record(session, actor, "list.abandoned", project_id=lst.project_id, list_id=lst.id, detail=reason)
+    session.flush()
+    return lst
+
+
+def reopen_list(session: Session, actor: Actor, list_id: int) -> List:
+    lst = get_list(session, list_id)
+    if lst.status == ListStatus.OPEN:
+        raise RuleViolation(f"List {lst.id} is already open")
+    lst.status = ListStatus.OPEN
+    lst.abandon_reason = ""
+    lst.closed_at = None
+    lst.closed_by = None
+    record(session, actor, "list.reopened", project_id=lst.project_id, list_id=lst.id)
+    session.flush()
+    return lst
