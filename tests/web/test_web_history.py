@@ -76,6 +76,34 @@ def test_project_filter(web, signed_in, seed):
     assert "alpha list" in html and "gamma list" in html and "beta list" not in html
 
 
+@pytest.mark.parametrize("value", ["", "abc", "99999999999999999999", "0"])
+def test_invalid_project_filter_means_no_filter(web, signed_in, seed, value):
+    seed(build_timeline)
+
+    response = signed_in.get(f"/history?project_id={value}")
+
+    assert response.status_code == 200
+    assert "alpha list" in response.text and "beta list" in response.text
+
+
+@pytest.mark.parametrize("value", ["", "x", "1", "2"])
+def test_other_abandoned_values_show_abandoned(web, signed_in, seed, value):
+    seed(build_timeline)
+
+    response = signed_in.get(f"/history?abandoned={value}")
+
+    assert response.status_code == 200
+    assert "gamma list" in response.text
+
+
+def test_abandoned_zero_hides_abandoned(web, signed_in, seed):
+    seed(build_timeline)
+
+    html = signed_in.get("/history?abandoned=0").text
+
+    assert "gamma list" not in html and "alpha list" in html
+
+
 def test_entries_link_to_the_list(web, signed_in, seed):
     seed(build_timeline)
 
