@@ -2,12 +2,13 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from sqlalchemy import Engine
-from sqlalchemy.orm import sessionmaker
+from sqlalchemy.orm import Session, sessionmaker
 
 from ..config import Settings
 from ..domain.db import init_db, make_engine, sqlite_url
 from ..web import install_web
 from ..web.render import make_templates
+from ..web.session import load_secret
 from .auth import AgentAuthMiddleware
 from .mcp_app import build_mcp
 
@@ -38,6 +39,9 @@ def create_app(settings: Settings, engine: Engine | None = None) -> FastAPI:
     settings.data_dir.mkdir(parents=True, exist_ok=True)
     engine = engine or make_engine(sqlite_url(settings.data_dir))
     init_db(engine)
+    with Session(engine) as session:
+        secret = load_secret(session)
+        session.commit()
     session_factory = sessionmaker(engine)
 
     mcp = build_mcp(session_factory)
@@ -51,6 +55,7 @@ def create_app(settings: Settings, engine: Engine | None = None) -> FastAPI:
     app = FastAPI(title="todo-manager", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
     app.state.settings = settings
     app.state.session_factory = session_factory
+    app.state.session_secret = secret
     app.state.display_tz = None  # None = the server's local time zone
     app.state.templates = make_templates()
 

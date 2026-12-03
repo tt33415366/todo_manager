@@ -49,10 +49,8 @@ def test_login_honours_only_local_next_paths(web):
     assert safe_next("/lists/3") == "/lists/3"
 
 
-def test_logout_clears_the_session(web):
-    sign_in(web)
-
-    response = web.http.post("/logout")
+def test_logout_clears_the_session(web, owner):
+    response = owner.post("/logout")
 
     assert response.status_code == 303 and response.headers["location"] == "/login"
     assert web.http.get("/").status_code == 303

@@ -8,7 +8,7 @@ from starlette.staticfiles import StaticFiles
 
 from .deps import LoginRequired
 from .render import WEB_DIR, render
-from .router import protected, public
+from .router import mutating, protected, public
 
 
 def install_web(app: FastAPI) -> None:
@@ -17,6 +17,7 @@ def install_web(app: FastAPI) -> None:
     app.mount("/static", StaticFiles(directory=WEB_DIR / "static"), name="static")
     app.include_router(public)
     app.include_router(protected)
+    app.include_router(mutating)
 
     @app.exception_handler(LoginRequired)
     async def login_required(request: Request, _exc: LoginRequired):

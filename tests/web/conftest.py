@@ -1,3 +1,4 @@
+import re
 from types import SimpleNamespace
 
 import pytest
@@ -32,3 +33,16 @@ def seed(web):
             return result
 
     return run
+
+
+@pytest.fixture
+def owner(web):
+    """A signed-in client whose `post` adds the CSRF field automatically."""
+    web.http.post("/login", data={"token": web.owner_token})
+    page = web.http.get("/config")
+    csrf = re.search(r'name="csrf" value="([0-9a-f]+)"', page.text).group(1)
+
+    def post(path, headers=None, **data):
+        return web.http.post(path, data={"csrf": csrf, **data}, headers=headers)
+
+    return SimpleNamespace(post=post, get=web.http.get, csrf=csrf)
