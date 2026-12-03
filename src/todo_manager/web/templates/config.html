@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Config · ToDo Manager{% endblock %}
+{% block content %}
+<h1>Config</h1>
+<p class="meta">Effective settings. Precedence: command-line flags &gt; <code>TODO_MANAGER_*</code> environment variables &gt; config file &gt; defaults. Change them in the config file or on the command line, then restart the server.</p>
+<table class="kv">
+  <tr><th>host</th><td>{{ settings.host }}</td></tr>
+  <tr><th>port</th><td>{{ settings.port }}</td></tr>
+  <tr><th>public_url</th><td>{{ settings.public_url or 'not set' }}</td></tr>
+  <tr><th>poll_interval_seconds</th><td>{{ settings.poll_interval_seconds }}</td></tr>
+  <tr><th>data directory</th><td>{{ settings.data_dir }}</td></tr>
+  <tr><th>config file</th><td>{{ settings.config_path }}</td></tr>
+  <tr><th>database</th><td>{{ database }}</td></tr>
+</table>
+{% endblock %}
