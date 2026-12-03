@@ -1,3 +1,4 @@
+from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from todo_manager.domain.tokens import revoke_agent_token
@@ -39,3 +40,35 @@ def test_healthz_needs_no_token(server):
     response = server.http.get("/healthz")
 
     assert (response.status_code, response.json()) == (200, {"status": "ok"})
+
+
+def _rpc_headers(authorization=None):
+    headers = {"Accept": "application/json, text/event-stream", "Content-Type": "application/json"}
+    if authorization is not None:
+        headers["Authorization"] = authorization
+    return headers
+
+
+def test_root_path_does_not_bypass_auth(server, connect):
+    client, _ = connect("proxied")
+    payload = {"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}}
+    # Same app (lifespan already running via `server`), but served under a root_path.
+    proxied = TestClient(server.http.app, base_url="http://todo.example.com", root_path="/foo")
+
+    anonymous = proxied.post("/foo/mcp", json=payload, headers=_rpc_headers())
+    authed = proxied.post("/foo/mcp", json=payload, headers=_rpc_headers(f"Bearer {client.token}"))
+
+    assert (anonymous.status_code, authed.status_code) == (401, 200)
+
+
+def test_non_utf8_authorization_header_is_rejected(claude):
+    response = claude.http.post(
+        "/mcp", json={}, headers={**_rpc_headers(), "Authorization": b"Bearer \xff"}
+    )
+
+    assert response.status_code == 401
+
+
+def test_unknown_paths_fail_closed(server):
+    assert server.http.post("/nope").status_code == 401
+    assert server.http.get("/healthz").status_code == 200

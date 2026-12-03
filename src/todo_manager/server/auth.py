@@ -10,19 +10,22 @@ current_actor: ContextVar[Actor | None] = ContextVar("current_actor", default=No
 
 
 class AgentAuthMiddleware:
-    """Authenticates requests to one path with an Agent Token; other paths pass through."""
+    """Authenticates every http request reaching the wrapped app with an Agent Token (fail closed).
 
-    def __init__(self, app, session_factory: sessionmaker[Session], path: str = "/mcp"):
+    No path matching: the wrapped app's routing depends on root_path, so comparing paths here is bypassable.
+    Non-http scopes (lifespan) pass through.
+    """
+
+    def __init__(self, app, session_factory: sessionmaker[Session]):
         self.app = app
         self.session_factory = session_factory
-        self.path = path
 
     async def __call__(self, scope, receive, send):
-        if scope["type"] != "http" or scope["path"] != self.path:
+        if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
 
-        actor = self._authenticate(dict(scope["headers"]).get(b"authorization", b"").decode())
+        actor = self._authenticate(dict(scope["headers"]).get(b"authorization", b"").decode("latin-1"))
         if actor is None:
             body = json.dumps({"error": "A valid Agent Token is required"}).encode()
             await send({

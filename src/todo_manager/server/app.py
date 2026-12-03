@@ -33,5 +33,5 @@ def create_app(settings: Settings, engine: Engine | None = None) -> FastAPI:
         return {"status": "ok"}
 
     # Keep this catch-all mount last: routes added later (Web UI) must be registered before it.
-    app.mount("/", AgentAuthMiddleware(mcp_asgi, session_factory, path="/mcp"))
+    app.mount("/", AgentAuthMiddleware(mcp_asgi, session_factory))
     return app
