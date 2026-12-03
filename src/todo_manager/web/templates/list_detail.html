@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}{{ lst.title }} · ToDo Manager{% endblock %}
+{% block content %}
+<p class="meta"><a href="/">Overview</a> / {{ lst.project.name }}</p>
+<h1>{{ lst.title }}</h1>
+<div id="list-body" hx-get="/fragments/lists/{{ lst.id }}" hx-trigger="every {{ poll_seconds }}s" hx-swap="innerHTML">
+  {% include "_list_body.html" %}
+</div>
+{% endblock %}

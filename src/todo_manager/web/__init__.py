@@ -11,7 +11,7 @@ from .router import protected, public
 
 
 def install_web(app: FastAPI) -> None:
-    from . import login, overview  # noqa: F401  (importing registers the routes)
+    from . import lists, login, overview  # noqa: F401  (importing registers the routes)
 
     app.mount("/static", StaticFiles(directory=WEB_DIR / "static"), name="static")
     app.include_router(public)

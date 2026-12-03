@@ -1,0 +1,47 @@
+{% set p = progress(lst) %}
+{% set late = is_overdue(lst.deadline, lst.status, today) %}
+<p class="meta">
+  <span class="badge {{ lst.status }}">{{ lst.status|capitalize }}</span>
+  · created by {{ lst.created_by }} on {{ lst.created_at|localtime }}
+  {% if lst.deadline %} · <span class="{{ 'overdue' if late }}">Due {{ lst.deadline.isoformat() }}{% if late %} · Overdue{% endif %}</span>{% endif %}
+  {% if lst.closed_at %} · closed by {{ lst.closed_by }} on {{ lst.closed_at|localtime }}{% endif %}
+</p>
+{% if lst.status == 'abandoned' %}<p class="meta">Abandoned: {{ lst.abandon_reason }}</p>{% endif %}
+
+{% if p %}
+<div class="bar"><span style="width: {{ (p.done * 100 // p.counted) if p.counted else 100 }}%"></span></div>
+<p class="meta">{{ p.done }}/{{ p.counted }}{% if p.deferred %} · {{ p.deferred }} deferred{% endif %}</p>
+{% endif %}
+
+<h2>Brief</h2>
+{% if lst.brief %}<div class="md">{{ lst.brief|markdown }}</div>{% else %}<p class="empty">No Brief.</p>{% endif %}
+
+<h2>Tasks</h2>
+{% if lst.tasks %}
+<ul class="tasks">
+  {% for task in lst.tasks %}
+  {% set task_late = is_overdue(task.deadline, task.status, today) %}
+  <li>
+    <span class="badge {{ task.status }}">{{ task.status|replace('_', ' ') }}</span>
+    <strong>{{ task.title }}</strong>
+    {% if task.status == 'in_progress' %}<span class="who">{{ task.assignee }}</span>{% endif %}
+    {% if task.deadline %}<span class="meta {{ 'overdue' if task_late }}">Due {{ task.deadline.isoformat() }}{% if task_late %} · Overdue{% endif %}</span>{% endif %}
+    {% if task.status == 'deferred' %}<p class="meta">Deferred: {{ task.defer_reason }}</p>{% endif %}
+    {% if task.brief %}<div class="md">{{ task.brief|markdown }}</div>{% endif %}
+    {% if task.retrospective %}<div class="md"><em>Retrospective</em>{{ task.retrospective|markdown }}</div>{% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="empty">No Tasks.</p>
+{% endif %}
+
+<h2>Retrospective</h2>
+{% if lst.retrospective %}<div class="md">{{ lst.retrospective|markdown }}</div>{% else %}<p class="empty">No Retrospective yet.</p>{% endif %}
+
+<h2>Activity</h2>
+<ul class="activity">
+  {% for a in activities %}
+  <li>{{ a.at|localtime }} · {{ a.actor }} · {{ a.action }}{% if a.detail %} — {{ a.detail }}{% endif %}</li>
+  {% endfor %}
+</ul>
