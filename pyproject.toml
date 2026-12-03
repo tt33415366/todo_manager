@@ -5,11 +5,18 @@ description = "A ToDo manager shared by one Human and their Agents"
 requires-python = ">=3.11"
 dependencies = [
     "sqlalchemy>=2.0",
+    "mcp>=1.29,<2",
+    "fastapi>=0.115",
+    "uvicorn>=0.30",
 ]
+
+[project.scripts]
+todo-manager = "todo_manager.cli:main"
 
 [dependency-groups]
 dev = [
     "pytest>=8",
+    "httpx>=0.27",
 ]
 
 [build-system]
