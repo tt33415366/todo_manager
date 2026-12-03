@@ -1,0 +1,157 @@
+from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import date
+
+from sqlalchemy import delete, select
+from sqlalchemy.orm import Session
+
+from .activity import record
+from .actors import Actor
+from .common import UNSET, require_text
+from .errors import NotFoundError, PermissionDenied, RuleViolation
+from .models import Activity, List, ListStatus, Task, TaskStatus
+from .projects import get_inbox, get_project
+
+
+@dataclass(frozen=True)
+class TaskDraft:
+    title: str
+    brief: str = ""
+    deadline: date | None = None
+
+
+@dataclass(frozen=True)
+class Progress:
+    done: int
+    counted: int
+    deferred: int
+
+
+def build_task(draft: TaskDraft, actor: Actor) -> Task:
+    return Task(
+        title=require_text(draft.title, "Task title"),
+        brief=draft.brief,
+        deadline=draft.deadline,
+        status=TaskStatus.OPEN,
+        position=0,
+        created_by=actor.label,
+    )
+
+
+def get_list(session: Session, list_id: int) -> List:
+    lst = session.get(List, list_id)
+    if lst is None:
+        raise NotFoundError(f"List {list_id} not found")
+    return lst
+
+
+def require_open(lst: List) -> None:
+    if lst.status != ListStatus.OPEN:
+        raise RuleViolation(f"List {lst.id} is {lst.status}; reopen it first")
+
+
+def query_lists(
+    session: Session, *, project_id: int | None = None, status: str | None = None
+) -> list[List]:
+    stmt = select(List).order_by(List.created_at, List.id)
+    if project_id is not None:
+        stmt = stmt.where(List.project_id == project_id)
+    if status is not None:
+        stmt = stmt.where(List.status == status)
+    return list(session.scalars(stmt))
+
+
+def create_list(
+    session: Session,
+    actor: Actor,
+    title: str,
+    *,
+    project_id: int | None = None,
+    brief: str = "",
+    deadline: date | None = None,
+    tasks: Sequence[TaskDraft] = (),
+) -> List:
+    title = require_text(title, "title")
+    project = get_inbox(session) if project_id is None else get_project(session, project_id)
+    lst = List(
+        project=project,
+        title=title,
+        brief=brief,
+        deadline=deadline,
+        status=ListStatus.OPEN,
+        created_by=actor.label,
+    )
+    for position, draft in enumerate(tasks):
+        task = build_task(draft, actor)
+        task.position = position
+        lst.tasks.append(task)
+    session.add(lst)
+    session.flush()
+
+    record(session, actor, "list.created", project_id=project.id, list_id=lst.id, detail=title)
+    for task in lst.tasks:
+        record(session, actor, "task.created", project_id=project.id, list_id=lst.id, task_id=task.id, detail=task.title)
+    return lst
+
+
+def update_list(
+    session: Session,
+    actor: Actor,
+    list_id: int,
+    *,
+    title: str = UNSET,
+    brief: str = UNSET,
+    deadline: date | None = UNSET,
+    retrospective: str = UNSET,
+    project_id: int = UNSET,
+) -> List:
+    lst = get_list(session, list_id)
+    changed = []
+    if title is not UNSET:
+        lst.title = require_text(title, "title")
+        changed.append("title")
+    if brief is not UNSET:
+        lst.brief = brief
+        changed.append("brief")
+    if deadline is not UNSET:
+        lst.deadline = deadline
+        changed.append("deadline")
+    if retrospective is not UNSET:
+        lst.retrospective = retrospective
+        changed.append("retrospective")
+    if changed:
+        record(session, actor, "list.updated", project_id=lst.project_id, list_id=lst.id, detail=", ".join(changed))
+
+    if project_id is not UNSET and project_id != lst.project_id:
+        old_project = lst.project
+        new_project = get_project(session, project_id)
+        lst.project = new_project
+        record(
+            session,
+            actor,
+            "list.moved",
+            project_id=new_project.id,
+            list_id=lst.id,
+            detail=f"moved from {old_project.name} to {new_project.name}",
+        )
+
+    session.flush()
+    return lst
+
+
+def delete_list(session: Session, actor: Actor, list_id: int) -> None:
+    if actor.is_agent:
+        raise PermissionDenied("Only the Human can delete Lists")
+    lst = get_list(session, list_id)
+    session.execute(delete(Activity).where(Activity.list_id == lst.id))
+    record(session, actor, "list.deleted", project_id=lst.project_id, detail=lst.title)
+    session.delete(lst)
+    session.flush()
+
+
+def progress(lst: List) -> Progress | None:
+    if not lst.tasks:
+        return None
+    done = sum(task.status == TaskStatus.DONE for task in lst.tasks)
+    deferred = sum(task.status == TaskStatus.DEFERRED for task in lst.tasks)
+    return Progress(done=done, counted=len(lst.tasks) - deferred, deferred=deferred)

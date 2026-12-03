@@ -1,0 +1,85 @@
+from datetime import date
+
+import pytest
+
+from todo_manager.domain.activity import for_list
+from todo_manager.domain.errors import NotFoundError, PermissionDenied, RuleViolation
+from todo_manager.domain.lists import (
+    Progress,
+    TaskDraft,
+    create_list,
+    delete_list,
+    get_list,
+    progress,
+    query_lists,
+    update_list,
+)
+from todo_manager.domain.models import ListStatus, TaskStatus
+from todo_manager.domain.projects import create_project
+
+
+def test_create_list_defaults_to_inbox_with_ordered_tasks(session, agent):
+    lst = create_list(session, agent, "Ship v1", brief="Release the MVP", tasks=[TaskDraft("a"), TaskDraft("b")])
+
+    assert lst.project.is_inbox
+    assert (lst.status, lst.brief, lst.created_by) == ("open", "Release the MVP", "agent:claude")
+    assert [(t.title, t.position, t.status) for t in lst.tasks] == [("a", 0, "open"), ("b", 1, "open")]
+
+
+def test_create_list_records_activities(session, agent):
+    lst = create_list(session, agent, "L", tasks=[TaskDraft("a")])
+
+    assert [a.action for a in for_list(session, lst.id)] == ["list.created", "task.created"]
+
+
+def test_create_list_rejects_blank_titles(session, agent):
+    with pytest.raises(RuleViolation):
+        create_list(session, agent, " ")
+    with pytest.raises(RuleViolation):
+        create_list(session, agent, "L", tasks=[TaskDraft("")])
+
+
+def test_query_lists_filters_by_project_and_status(session, agent):
+    work = create_project(session, agent, "Work")
+    a = create_list(session, agent, "A", project_id=work.id)
+    b = create_list(session, agent, "B")
+
+    assert query_lists(session, project_id=work.id) == [a]
+    assert query_lists(session, status=ListStatus.OPEN) == [a, b]
+    assert query_lists(session, status=ListStatus.DONE) == []
+
+
+def test_update_list_fields_and_move_to_another_project(session, agent):
+    work = create_project(session, agent, "Work")
+    lst = create_list(session, agent, "Old")
+
+    update_list(session, agent, lst.id, title="New", deadline=date(2026, 12, 31), project_id=work.id)
+
+    assert (lst.title, lst.deadline, lst.project_id) == ("New", date(2026, 12, 31), work.id)
+    activities = [(a.action, a.detail) for a in for_list(session, lst.id)]
+    assert ("list.updated", "title, deadline") in activities
+    assert ("list.moved", "moved from Inbox to Work") in activities
+
+    update_list(session, agent, lst.id, deadline=None)
+    assert lst.deadline is None
+
+
+def test_progress_excludes_deferred_tasks(session, agent):
+    lst = create_list(session, agent, "L", tasks=[TaskDraft(t) for t in "abcd"])
+    lst.tasks[0].status = TaskStatus.DONE
+    lst.tasks[1].status = TaskStatus.DEFERRED
+
+    assert progress(lst) == Progress(done=1, counted=3, deferred=1)
+    assert progress(create_list(session, agent, "No Tasks")) is None
+
+
+def test_only_the_human_deletes_lists(session, human, agent):
+    lst = create_list(session, agent, "L", tasks=[TaskDraft("a")])
+
+    with pytest.raises(PermissionDenied):
+        delete_list(session, agent, lst.id)
+    delete_list(session, human, lst.id)
+
+    with pytest.raises(NotFoundError):
+        get_list(session, lst.id)
+    assert for_list(session, lst.id) == []
