@@ -1,5 +1,9 @@
 import argparse
+import socket
 import sys
+import threading
+import time
+import webbrowser
 from pathlib import Path
 
 from sqlalchemy import Engine
@@ -31,6 +35,7 @@ def _build_parser() -> argparse.ArgumentParser:
     serve.add_argument("--data-dir", type=Path)
     serve.add_argument("--config", type=Path)
     serve.add_argument("--public-url")
+    serve.add_argument("--no-browser", action="store_true", help="Do not open the web UI in a browser")
 
     reset = commands.add_parser("reset-owner-token", help="Issue a new Owner Token")
     reset.add_argument("--data-dir", type=Path)
@@ -40,6 +45,32 @@ def _build_parser() -> argparse.ArgumentParser:
 
 def _print_owner_token(token: str, headline: str) -> None:
     print(f"{headline}\nOwner Token: {token}\nStore it now; it cannot be shown again.", flush=True)
+
+
+def browser_url(host: str, port: int) -> str:
+    """Address a local browser can open. A wildcard listen address is not one."""
+    if host in {"0.0.0.0", "::", ""}:
+        host = "127.0.0.1"
+    elif ":" in host and not host.startswith("["):
+        host = f"[{host}]"
+    return f"http://{host}:{port}"
+
+
+def _wait_until_listening(host: str, port: int, timeout: float = 15) -> bool:
+    connect_host = "127.0.0.1" if host in {"0.0.0.0", "::", ""} else host
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        try:
+            with socket.create_connection((connect_host, port), timeout=0.2):
+                return True
+        except OSError:
+            time.sleep(0.1)
+    return False
+
+
+def _open_ui(host: str, port: int) -> None:
+    if _wait_until_listening(host, port):
+        webbrowser.open(browser_url(host, port))
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -66,6 +97,8 @@ def main(argv: list[str] | None = None) -> int:
 
     import uvicorn  # imported here so tests can patch uvicorn.run
 
+    if not args.no_browser:
+        threading.Thread(target=_open_ui, args=(settings.host, settings.port), daemon=True).start()
     uvicorn.run(create_app(settings, engine), host=settings.host, port=settings.port)
     return 0
 

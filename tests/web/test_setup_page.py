@@ -90,6 +90,7 @@ def test_public_url_wins_as_default(web, owner):
 
 
 def test_warns_when_the_server_listens_only_on_loopback(web, owner):
+    web.app.state.settings = replace(web.app.state.settings, host="127.0.0.1")
     assert 'id="listen-warning"' in owner.get("/setup").text
 
     web.app.state.settings = replace(web.app.state.settings, host="0.0.0.0")

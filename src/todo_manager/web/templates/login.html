@@ -2,6 +2,7 @@
 {% block title %}Sign in · ToDo Manager{% endblock %}
 {% block content %}
 <section class="login">
+  <p class="kicker">One desk, many Agents</p>
   <h1>ToDo Manager</h1>
   {% if error %}<p class="error">{{ error }}</p>{% endif %}
   <form method="post" action="/login">

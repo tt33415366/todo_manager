@@ -13,9 +13,10 @@ DEFAULT_CONFIG_TEXT = """\
 # Precedence: command-line flags > TODO_MANAGER_* environment variables > this file > defaults.
 # The data directory is not set here; use --data-dir or TODO_MANAGER_DATA_DIR.
 
-# Address the server listens on. Use "0.0.0.0" so Agents on other devices can connect.
-host = "127.0.0.1"
-port = 8765
+# Address the server listens on. "0.0.0.0" accepts connections from other devices.
+# Use "127.0.0.1" to allow only this machine.
+host = "0.0.0.0"
+port = 8866
 
 # URL Agents use to reach this server, e.g. "https://todo.example.com".
 # Leave unset to pick an address on the setup guide page.
@@ -34,8 +35,8 @@ class ConfigError(Exception):
 class Settings:
     data_dir: Path
     config_path: Path
-    host: str = "127.0.0.1"
-    port: int = 8765
+    host: str = "0.0.0.0"
+    port: int = 8866
     public_url: str | None = None
     poll_interval_seconds: int = 15
 

@@ -9,18 +9,18 @@ uv sync
 uv run todo-manager serve
 ```
 
-On the first start the Owner Token is printed once; store it. Open <http://127.0.0.1:8765>, sign in with it, then open **Setup** to issue an Agent Token and copy the MCP configuration for your Agent.
+On the first start the Owner Token is printed once; store it. The web UI opens in your browser (pass `--no-browser` to skip that). Sign in, then open **Setup** to issue an Agent Token and copy the MCP configuration for your Agent.
 
 ## Configuration
 
-`serve` flags: `--host`, `--port`, `--data-dir`, `--config`, `--public-url`.
+`serve` flags: `--host`, `--port`, `--data-dir`, `--config`, `--public-url`, `--no-browser`.
 
 The config file is TOML, by default `<data-dir>/config.toml`; it is generated with comments on first start if missing. Keys:
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `host` | `"127.0.0.1"` | Address to listen on |
-| `port` | `8765` | Port to listen on |
+| `host` | `"0.0.0.0"` | Address to listen on |
+| `port` | `8866` | Port to listen on |
 | `public_url` | unset | URL Agents use to reach the server, e.g. `https://todo.example.com` |
 | `poll_interval_seconds` | `15` | How often open pages refresh |
 
@@ -30,7 +30,7 @@ The data directory is set only by `--data-dir` or `TODO_MANAGER_DATA_DIR` (defau
 
 ## Reaching the server from other devices
 
-Set `host = "0.0.0.0"` (or pass `--host 0.0.0.0`). There is no built-in TLS, so use one of:
+The default `host` is `0.0.0.0`, so other devices can connect. Set `host = "127.0.0.1"` (or pass `--host 127.0.0.1`) to accept only this machine. There is no built-in TLS, so use one of:
 
 - **Tailscale**: connect via the Tailscale IP or MagicDNS name. The Setup page lists them when the `tailscale` CLI is installed.
 - **Reverse proxy with TLS**: proxy to the server and set `public_url` to the external URL.

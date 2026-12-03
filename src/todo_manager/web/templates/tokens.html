@@ -2,7 +2,12 @@
 {% from "_macros.html" import button with context %}
 {% block title %}Tokens · ToDo Manager{% endblock %}
 {% block content %}
-<h1>Agent Tokens</h1>
+<header class="pagehead">
+  <div>
+    <p class="kicker">Who may connect</p>
+    <h1>Agent Tokens</h1>
+  </div>
+</header>
 <p class="hint">Each Agent gets its own token. The name you choose is what appears as <code>agent:&lt;name&gt;</code> in every Activity.</p>
 <p><a href="/setup">Setup guide →</a> (issuing a token there or here shows ready-to-paste configuration).</p>
 <form method="post" action="/tokens" class="row">

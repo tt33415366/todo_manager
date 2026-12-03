@@ -10,7 +10,7 @@ def signed_in(web):
 def test_config_page_shows_the_effective_settings(web, signed_in):
     html = signed_in.get("/config").text
 
-    assert "127.0.0.1" in html and "8765" in html
+    assert "0.0.0.0" in html and "8866" in html
     assert str(web.settings.data_dir) in html and str(web.settings.config_path) in html
     assert "not set" in html
     assert "todo.db" in html

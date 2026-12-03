@@ -9,8 +9,8 @@ def test_generates_default_file_and_returns_defaults(tmp_path):
     assert settings.config_path == tmp_path / "config.toml"
     assert settings.config_path.exists()
     assert (settings.host, settings.port, settings.public_url, settings.poll_interval_seconds) == (
-        "127.0.0.1",
-        8765,
+        "0.0.0.0",
+        8866,
         None,
         15,
     )
@@ -18,19 +18,19 @@ def test_generates_default_file_and_returns_defaults(tmp_path):
 
 def test_precedence_cli_over_env_over_file(tmp_path):
     (tmp_path / "config.toml").write_text(
-        'host = "0.0.0.0"\nport = 9000\npublic_url = "https://todo.example.com"\n',
+        'host = "192.0.2.10"\nport = 9000\npublic_url = "https://todo.example.com"\n',
         encoding="utf-8",
     )
     env = {"TODO_MANAGER_PORT": "9100"}
 
     from_file_and_env = load_settings(cli={"data_dir": tmp_path}, env=env)
-    assert from_file_and_env.host == "0.0.0.0"
+    assert from_file_and_env.host == "192.0.2.10"
     assert from_file_and_env.port == 9100
     assert from_file_and_env.public_url == "https://todo.example.com"
 
     from_cli = load_settings(cli={"data_dir": tmp_path, "port": 9200, "host": None}, env=env)
     assert from_cli.port == 9200
-    assert from_cli.host == "0.0.0.0"
+    assert from_cli.host == "192.0.2.10"
 
 
 def test_data_dir_and_config_path_from_env(tmp_path):

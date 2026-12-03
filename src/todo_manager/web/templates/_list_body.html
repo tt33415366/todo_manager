@@ -31,7 +31,7 @@
 <ul class="tasks">
   {% for task in lst.tasks %}
   {% set task_late = is_overdue(task.deadline, task.status, today) %}
-  <li>
+  <li class="{{ task.status }}">
     <span class="badge {{ task.status }}">{{ task.status|replace('_', ' ') }}</span>
     <strong>{{ task.title }}</strong>
     {% if task.status == 'in_progress' %}<span class="who">{{ task.assignee }}</span>{% endif %}

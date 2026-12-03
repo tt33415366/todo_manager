@@ -1,7 +1,12 @@
 {% extends "base.html" %}
 {% block title %}Config · ToDo Manager{% endblock %}
 {% block content %}
-<h1>Config</h1>
+<header class="pagehead">
+  <div>
+    <p class="kicker">Effective settings</p>
+    <h1>Config</h1>
+  </div>
+</header>
 <p class="meta">Effective settings. Precedence: command-line flags &gt; <code>TODO_MANAGER_*</code> environment variables &gt; config file &gt; defaults. Change them in the config file or on the command line, then restart the server.</p>
 <table class="kv">
   <tr><th>host</th><td>{{ settings.host }}</td></tr>

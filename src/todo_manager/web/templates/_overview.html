@@ -1,5 +1,5 @@
 {% if not groups %}
-<p class="empty">No open Lists. Create one here or let an Agent create it.</p>
+<p class="empty">No open Lists. Create one <a href="/lists/new">here</a>, or let an Agent create it.</p>
 {% endif %}
 {% for group in groups %}
 <section class="project">
@@ -8,7 +8,7 @@
     {% for lst in group.lists %}
     {% set p = progress(lst) %}
     {% set late = is_overdue(lst.deadline, lst.status, today) %}
-    <article class="card">
+    <article class="card{{ ' late' if late }}">
       <h3><a href="/lists/{{ lst.id }}">{{ lst.title }}</a></h3>
       {% if p %}
       <div class="bar"><span style="width: {{ (p.done * 100 // p.counted) if p.counted else 100 }}%"></span></div>

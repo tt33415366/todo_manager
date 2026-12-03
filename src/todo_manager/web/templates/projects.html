@@ -2,7 +2,12 @@
 {% from "_macros.html" import button with context %}
 {% block title %}Projects · ToDo Manager{% endblock %}
 {% block content %}
-<h1>Projects</h1>
+<header class="pagehead">
+  <div>
+    <p class="kicker">Where Lists live</p>
+    <h1>Projects</h1>
+  </div>
+</header>
 <form method="post" action="/projects" class="row">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <input name="name" placeholder="New Project name" required maxlength="100">
