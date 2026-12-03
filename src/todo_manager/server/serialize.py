@@ -1,5 +1,5 @@
 from dataclasses import asdict
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from typing import Any
 
 from ..domain.lists import progress
@@ -7,7 +7,11 @@ from ..domain.models import List, Project, Task
 
 
 def _iso(value: date | datetime | None) -> str | None:
-    return value.isoformat() if value is not None else None
+    if value is None:
+        return None
+    if isinstance(value, datetime):  # naive values are stored as UTC
+        return value.replace(tzinfo=timezone.utc).isoformat()
+    return value.isoformat()
 
 
 def project_dict(project: Project) -> dict[str, Any]:
@@ -31,6 +35,7 @@ def task_dict(task: Task) -> dict[str, Any]:
         "defer_reason": task.defer_reason,
         "assignee": task.assignee,
         "deadline": _iso(task.deadline),
+        "created_at": _iso(task.created_at),
         "created_by": task.created_by,
         "completed_at": _iso(task.completed_at),
         "completed_by": task.completed_by,

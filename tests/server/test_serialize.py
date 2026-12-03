@@ -23,6 +23,8 @@ def test_list_dict_with_tasks_and_progress(session, agent):
     assert data["tasks"][0]["status"] == "done"
     assert data["tasks"][0]["completed_by"] == "agent:claude"
     assert "tasks" not in list_dict(lst)
+    assert data["created_at"].endswith("+00:00")
+    assert data["tasks"][0]["created_at"].endswith("+00:00")
 
 
 def test_list_without_tasks_has_no_progress(session, agent):

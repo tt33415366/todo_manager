@@ -25,6 +25,16 @@ def test_sqlite_url_points_into_data_dir(tmp_path):
     assert sqlite_url(tmp_path) == f"sqlite:///{(tmp_path / 'todo.db').as_posix()}"
 
 
+def test_file_database_uses_wal_and_busy_timeout(tmp_path):
+    engine = make_engine(sqlite_url(tmp_path))
+    try:
+        with engine.connect() as connection:
+            assert connection.exec_driver_sql("PRAGMA journal_mode").scalar() == "wal"
+            assert connection.exec_driver_sql("PRAGMA busy_timeout").scalar() == 5000
+    finally:
+        engine.dispose()
+
+
 def test_actor_labels():
     assert Actor.human().label == "human"
     assert Actor.agent("claude").label == "agent:claude"

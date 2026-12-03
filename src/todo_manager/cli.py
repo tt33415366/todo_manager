@@ -39,7 +39,7 @@ def _build_parser() -> argparse.ArgumentParser:
 
 
 def _print_owner_token(token: str, headline: str) -> None:
-    print(f"{headline}\nOwner Token: {token}\nStore it now; it cannot be shown again.")
+    print(f"{headline}\nOwner Token: {token}\nStore it now; it cannot be shown again.", flush=True)
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from sqlalchemy.orm import Session
 
-from todo_manager.cli import main, prepare
+from todo_manager.cli import _print_owner_token, main, prepare
 from todo_manager.config import load_settings
 from todo_manager.domain.tokens import verify_owner_token
 
@@ -44,6 +44,15 @@ def test_serve_prints_the_owner_token_and_starts_uvicorn(tmp_path, monkeypatch, 
     assert (started["host"], started["port"]) == ("0.0.0.0", 9123)
     assert "Owner Token:" in capsys.readouterr().out
     started["app"].state.session_factory.kw["bind"].dispose()
+
+
+def test_owner_token_print_is_flushed(monkeypatch):
+    calls = []
+    monkeypatch.setattr("builtins.print", lambda *args, **kwargs: calls.append(kwargs))
+
+    _print_owner_token("tok", "headline")
+
+    assert calls == [{"flush": True}]
 
 
 def test_invalid_config_is_reported_without_a_traceback(tmp_path, capsys):

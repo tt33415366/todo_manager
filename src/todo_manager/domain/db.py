@@ -18,6 +18,8 @@ def make_engine(url: str) -> Engine:
     @event.listens_for(engine, "connect")
     def _enable_foreign_keys(dbapi_connection, _record):
         dbapi_connection.execute("PRAGMA foreign_keys=ON")
+        dbapi_connection.execute("PRAGMA journal_mode=WAL")
+        dbapi_connection.execute("PRAGMA busy_timeout=5000")
 
     return engine
 
