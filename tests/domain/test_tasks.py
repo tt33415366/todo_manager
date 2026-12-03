@@ -174,6 +174,22 @@ def test_reorder_task_clamps_out_of_range_positions(session, human, lst):
     assert [t.position for t in lst.tasks] == [0, 1, 2]
 
 
+def test_cannot_move_out_of_reorder_or_agent_delete_in_a_done_list(session, human, agent, lst):
+    target = create_list(session, agent, "T")
+    task = lst.tasks[0]
+    lst.status = ListStatus.DONE
+
+    with pytest.raises(RuleViolation):
+        move_task(session, agent, task.id, target.id)
+    with pytest.raises(RuleViolation):
+        reorder_task(session, agent, task.id, 1)
+    with pytest.raises(RuleViolation):
+        delete_task(session, agent, task.id)
+
+    delete_task(session, human, task.id)
+    assert titles(lst) == ["b"]
+
+
 def test_reorder_task(session, human, lst):
     add_tasks(session, human, lst.id, [TaskDraft("c")])
 

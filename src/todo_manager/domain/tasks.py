@@ -1,3 +1,4 @@
+# Service functions validate before mutating, so a rejected call leaves the session unchanged.
 from collections.abc import Sequence
 from datetime import date
 
@@ -162,6 +163,7 @@ def move_task(
     target = get_list(session, target_list_id)
     if target.id == source.id:
         raise RuleViolation("The Task is already in this List; reorder it instead")
+    require_open(source)
     require_open(target)
 
     remaining = [t for t in source.tasks if t.id != task.id]
@@ -186,6 +188,7 @@ def move_task(
 def reorder_task(session: Session, actor: Actor, task_id: int, position: int) -> Task:
     task = get_task(session, task_id)
     lst = task.parent_list
+    require_open(lst)
     ordered = _insert([t for t in lst.tasks if t.id != task.id], [task], position)
     _renumber(ordered)
     session.flush()
@@ -199,6 +202,8 @@ def delete_task(session: Session, actor: Actor, task_id: int) -> None:
     if actor.is_agent and (task.created_by != actor.label or task.status != TaskStatus.OPEN):
         raise PermissionDenied("Agents can only delete open Tasks they created")
     lst = task.parent_list
+    if actor.is_agent:
+        require_open(lst)
     _log(session, actor, "task.deleted", task, task.title)
     lst.tasks.remove(task)
     _renumber(lst.tasks)

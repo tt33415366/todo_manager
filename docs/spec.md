@@ -21,7 +21,7 @@ Vocabulary is defined in [CONTEXT.md](../CONTEXT.md). Authentication rationale i
   - A List can become `done` only when every Task is `done` or `deferred`; otherwise the request is rejected with the remaining Tasks listed.
   - Completing the last Task never auto-completes the List; the Agent is prompted to write the Retrospective and close it.
   - A List with no Tasks can be marked `done` directly.
-  - Tasks cannot be added to, or moved into, a List that is not `open`.
+  - Tasks cannot be added to, or moved into, a List that is not `open`. Likewise a Task cannot be moved out of, reordered within, or (by an Agent) deleted from a List that is not `open`; the Human may still delete Tasks there.
 - Progress = done ÷ (all Tasks − deferred), with the deferred count shown separately, e.g. `5/8 · 2 deferred`. Lists without Tasks show only their status.
 - Reopen: `done`, `deferred` and `abandoned` items can return to `open`; the Retrospective is kept and stays editable. Each reopen is an Activity.
 - Move: a Task moves to another `open` List, or a List moves to another Project. Identity and history are kept, a "moved from X" Activity is added, and a `deferred` Task becomes `open`.
