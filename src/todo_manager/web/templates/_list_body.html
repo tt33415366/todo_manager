@@ -39,6 +39,19 @@
     {% if task.status == 'deferred' %}<p class="meta">Deferred: {{ task.defer_reason }}</p>{% endif %}
     {% if task.brief %}<div class="md">{{ task.brief|markdown }}</div>{% endif %}
     {% if task.retrospective %}<div class="md"><em>Retrospective</em>{{ task.retrospective|markdown }}</div>{% endif %}
+    <div class="actions">
+      {% if lst.status == 'open' %}
+        {% if task.status == 'open' %}{{ button("/tasks/%d/start"|format(task.id), "Start", css="secondary") }}{% endif %}
+        {% if task.status == 'open' or task.status == 'in_progress' %}
+          {{ button("/tasks/%d/complete"|format(task.id), "Done") }}
+        {% else %}
+          {{ button("/tasks/%d/reopen"|format(task.id), "Reopen", css="secondary") }}
+        {% endif %}
+        {% if not loop.first %}{{ button("/tasks/%d/up"|format(task.id), "↑", css="secondary") }}{% endif %}
+        {% if not loop.last %}{{ button("/tasks/%d/down"|format(task.id), "↓", css="secondary") }}{% endif %}
+      {% endif %}
+      <a href="/tasks/{{ task.id }}">Details…</a>
+    </div>
   </li>
   {% endfor %}
 </ul>
