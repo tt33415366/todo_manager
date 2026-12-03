@@ -1,0 +1,84 @@
+import os
+import tomllib
+from collections.abc import Mapping
+from dataclasses import dataclass
+from pathlib import Path
+
+ENV_PREFIX = "TODO_MANAGER_"
+DEFAULT_DATA_DIR = Path.home() / ".todo-manager"
+FILE_KEYS = {"host": str, "port": int, "public_url": str, "poll_interval_seconds": int}
+
+DEFAULT_CONFIG_TEXT = """\
+# todo-manager configuration.
+# Precedence: command-line flags > TODO_MANAGER_* environment variables > this file > defaults.
+# The data directory is not set here; use --data-dir or TODO_MANAGER_DATA_DIR.
+
+# Address the server listens on. Use "0.0.0.0" so Agents on other devices can connect.
+host = "127.0.0.1"
+port = 8765
+
+# URL Agents use to reach this server, e.g. "https://todo.example.com".
+# Leave unset to pick an address on the setup guide page.
+# public_url = ""
+
+# How often open pages refresh, in seconds.
+poll_interval_seconds = 15
+"""
+
+
+class ConfigError(Exception):
+    pass
+
+
+@dataclass(frozen=True)
+class Settings:
+    data_dir: Path
+    config_path: Path
+    host: str = "127.0.0.1"
+    port: int = 8765
+    public_url: str | None = None
+    poll_interval_seconds: int = 15
+
+
+def load_settings(
+    cli: Mapping[str, object] | None = None,
+    env: Mapping[str, str] | None = None,
+) -> Settings:
+    cli = {key: value for key, value in (cli or {}).items() if value is not None}
+    env = os.environ if env is None else env
+
+    data_dir = Path(cli.get("data_dir") or env.get(ENV_PREFIX + "DATA_DIR") or DEFAULT_DATA_DIR).expanduser()
+    config_path = Path(
+        cli.get("config") or env.get(ENV_PREFIX + "CONFIG") or data_dir / "config.toml"
+    ).expanduser()
+
+    if not config_path.exists():
+        config_path.parent.mkdir(parents=True, exist_ok=True)
+        config_path.write_text(DEFAULT_CONFIG_TEXT, encoding="utf-8")
+    with config_path.open("rb") as file:
+        file_values = tomllib.load(file)
+
+    unknown = sorted(set(file_values) - set(FILE_KEYS))
+    if unknown:
+        raise ConfigError(f"Unknown keys in {config_path}: {', '.join(unknown)}")
+
+    values: dict[str, object] = {}
+    for key, convert in FILE_KEYS.items():
+        env_value = env.get(ENV_PREFIX + key.upper())
+        if key in cli:
+            raw = cli[key]
+        elif env_value is not None:
+            raw = env_value
+        elif key in file_values:
+            raw = file_values[key]
+        else:
+            continue
+        try:
+            values[key] = convert(raw)
+        except (TypeError, ValueError) as error:
+            raise ConfigError(f"Invalid value for {key}: {raw!r}") from error
+
+    if not values.get("public_url"):
+        values.pop("public_url", None)
+
+    return Settings(data_dir=data_dir, config_path=config_path, **values)
