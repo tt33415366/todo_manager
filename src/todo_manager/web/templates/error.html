@@ -2,7 +2,13 @@
 {% block title %}Error · ToDo Manager{% endblock %}
 {% block content %}
 <section class="login">
-  <h1>{{ 'Not found' if message == 'Not Found' else 'Something went wrong' }}</h1>
-  <p><a href="/">Back to the overview</a></p>
+  <h1>{{ 'Not found' if status_code == 404 else 'Something went wrong' }}</h1>
+  {% if message and message != 'Not Found' %}<p class="error">{{ message }}</p>{% endif %}
+  {% if remaining %}
+  <ul>
+    {% for item in remaining %}<li>{{ item.title }} ({{ item.status }})</li>{% endfor %}
+  </ul>
+  {% endif %}
+  <p><a href="/">Back to the overview</a> · <a href="#" onclick="history.back(); return false;">Go back</a></p>
 </section>
 {% endblock %}

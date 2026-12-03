@@ -20,6 +20,9 @@ class McpOnly:
         self.path = path
 
     async def __call__(self, scope, receive, send):
+        if scope["type"] == "websocket":
+            await send({"type": "websocket.close", "code": 1008})
+            return
         if scope["type"] == "http" and scope["path"].removeprefix(scope.get("root_path", "")) != self.path:
             await send({
                 "type": "http.response.start",

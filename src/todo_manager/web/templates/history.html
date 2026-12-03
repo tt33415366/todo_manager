@@ -15,7 +15,7 @@
 </form>
 
 {% if not days %}
-<p class="empty">Nothing has been completed yet.</p>
+<p class="empty">{{ 'Nothing matches these filters.' if project_id or not abandoned else 'Nothing has been completed yet.' }}</p>
 {% endif %}
 
 <div class="timeline">
