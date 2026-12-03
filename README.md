@@ -9,6 +9,15 @@ uv sync
 uv run todo-manager serve
 ```
 
+To run with plain `python` without installing the project, install the dependencies listed in `pyproject.toml` into your environment (Python 3.11+), then point `PYTHONPATH` at `src`:
+
+```powershell
+$env:PYTHONPATH = "src"
+python -m todo_manager.cli serve
+```
+
+Running `python src/todo_manager/cli.py` directly does not work because the package uses relative imports.
+
 On the first start the Owner Token is printed once; store it. The web UI opens in your browser (pass `--no-browser` to skip that). Sign in, then open **Setup** to issue an Agent Token and copy the MCP configuration for your Agent.
 
 ## Configuration
