@@ -33,7 +33,7 @@ class McpClient:
         payload = {"jsonrpc": "2.0", "id": 1, "method": method, "params": params or {}}
         return self.http.post("/mcp", json=payload, headers=headers)
 
-    def call(self, name, **arguments) -> ToolResult:
+    def call(self, name, /, **arguments) -> ToolResult:
         body = self.rpc("tools/call", {"name": name, "arguments": arguments}).json()["result"]
         text = "".join(part.get("text", "") for part in body["content"])
         return ToolResult(body["isError"], text, body.get("structuredContent") or {})

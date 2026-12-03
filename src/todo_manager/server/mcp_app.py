@@ -2,6 +2,7 @@ from mcp.server.fastmcp import FastMCP
 from mcp.server.transport_security import TransportSecuritySettings
 from sqlalchemy.orm import Session, sessionmaker
 
+from . import tools_lists
 from .workflow import WORKFLOW_TEXT
 
 
@@ -15,4 +16,5 @@ def build_mcp(session_factory: sessionmaker[Session]) -> FastMCP:
         # Agents connect from other hosts; the bearer token is the access control.
         transport_security=TransportSecuritySettings(enable_dns_rebinding_protection=False),
     )
+    tools_lists.register(mcp, session_factory)
     return mcp
