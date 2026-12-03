@@ -73,6 +73,9 @@ def create_list(
 ) -> List:
     title = require_text(title, "title")
     project = get_inbox(session) if project_id is None else get_project(session, project_id)
+    new_tasks = [build_task(draft, actor) for draft in tasks]
+    for position, task in enumerate(new_tasks):
+        task.position = position
     lst = List(
         project=project,
         title=title,
@@ -80,11 +83,8 @@ def create_list(
         deadline=deadline,
         status=ListStatus.OPEN,
         created_by=actor.label,
+        tasks=new_tasks,
     )
-    for position, draft in enumerate(tasks):
-        task = build_task(draft, actor)
-        task.position = position
-        lst.tasks.append(task)
     session.add(lst)
     session.flush()
 
@@ -106,9 +106,11 @@ def update_list(
     project_id: int = UNSET,
 ) -> List:
     lst = get_list(session, list_id)
+    new_title = require_text(title, "title") if title is not UNSET else UNSET
+    new_project = get_project(session, project_id) if project_id is not UNSET else None
     changed = []
-    if title is not UNSET:
-        lst.title = require_text(title, "title")
+    if new_title is not UNSET:
+        lst.title = new_title
         changed.append("title")
     if brief is not UNSET:
         lst.brief = brief
@@ -122,9 +124,8 @@ def update_list(
     if changed:
         record(session, actor, "list.updated", project_id=lst.project_id, list_id=lst.id, detail=", ".join(changed))
 
-    if project_id is not UNSET and project_id != lst.project_id:
+    if new_project is not None and new_project.id != lst.project_id:
         old_project = lst.project
-        new_project = get_project(session, project_id)
         lst.project = new_project
         record(
             session,

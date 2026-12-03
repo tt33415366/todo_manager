@@ -9,11 +9,14 @@ from todo_manager.domain.models import Project
 
 def test_init_db_creates_a_single_inbox():
     engine = make_engine("sqlite://")
-    init_db(engine)
-    init_db(engine)
+    try:
+        init_db(engine)
+        init_db(engine)
 
-    with Session(engine) as session:
-        inboxes = session.scalars(select(Project).where(Project.is_inbox)).all()
+        with Session(engine) as session:
+            inboxes = session.scalars(select(Project).where(Project.is_inbox)).all()
+    finally:
+        engine.dispose()
 
     assert [project.name for project in inboxes] == [INBOX_NAME]
 

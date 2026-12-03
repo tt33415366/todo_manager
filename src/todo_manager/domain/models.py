@@ -56,7 +56,7 @@ class List(Base):
 
     project: Mapped[Project] = relationship(back_populates="lists")
     tasks: Mapped[list["Task"]] = relationship(
-        back_populates="parent_list", cascade="all, delete-orphan", order_by="Task.position"
+        back_populates="parent_list", cascade="all, delete-orphan", order_by="[Task.position, Task.id]"
     )
 
 

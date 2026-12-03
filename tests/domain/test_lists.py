@@ -1,3 +1,4 @@
+import warnings
 from datetime import date
 
 import pytest
@@ -62,6 +63,26 @@ def test_update_list_fields_and_move_to_another_project(session, agent):
 
     update_list(session, agent, lst.id, deadline=None)
     assert lst.deadline is None
+
+
+def test_update_list_with_unknown_project_changes_nothing(session, agent):
+    lst = create_list(session, agent, "Old")
+
+    with pytest.raises(NotFoundError):
+        update_list(session, agent, lst.id, title="New", project_id=9999)
+
+    assert lst.title == "Old"
+    assert "list.updated" not in [a.action for a in for_list(session, lst.id)]
+
+
+def test_create_list_with_blank_task_title_leaves_nothing_behind(session, agent):
+    with pytest.raises(RuleViolation):
+        create_list(session, agent, "L", tasks=[TaskDraft("ok"), TaskDraft(" ")])
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        session.commit()
+    assert query_lists(session) == []
 
 
 def test_progress_excludes_deferred_tasks(session, agent):

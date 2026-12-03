@@ -1,3 +1,10 @@
+"""Domain errors.
+
+Convention: services raise DomainError subclasses before mutating anything,
+so callers may commit or roll back after catching one.
+"""
+
+
 class DomainError(Exception):
     """A rule violation to be reported back to the Actor."""
 
