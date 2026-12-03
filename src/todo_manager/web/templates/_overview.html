@@ -1,0 +1,29 @@
+{% if not groups %}
+<p class="empty">No open Lists. Create one here or let an Agent create it.</p>
+{% endif %}
+{% for group in groups %}
+<section class="project">
+  <h2>{{ group.project.name }}</h2>
+  <div class="cards">
+    {% for lst in group.lists %}
+    {% set p = progress(lst) %}
+    {% set late = is_overdue(lst.deadline, lst.status, today) %}
+    <article class="card">
+      <h3><a href="/lists/{{ lst.id }}">{{ lst.title }}</a></h3>
+      {% if p %}
+      <div class="bar"><span style="width: {{ (p.done * 100 // p.counted) if p.counted else 100 }}%"></span></div>
+      <p class="meta">{{ p.done }}/{{ p.counted }}{% if p.deferred %} · {{ p.deferred }} deferred{% endif %}</p>
+      {% else %}
+      <p class="meta">No Tasks</p>
+      {% endif %}
+      {% if lst.deadline %}
+      <p class="meta {{ 'overdue' if late }}">Due {{ lst.deadline.isoformat() }}{% if late %} · Overdue{% endif %}</p>
+      {% endif %}
+      {% for task in lst.tasks if task.status == 'in_progress' %}
+      <p class="working">▶ {{ task.title }} <span class="who">{{ task.assignee }}</span></p>
+      {% endfor %}
+    </article>
+    {% endfor %}
+  </div>
+</section>
+{% endfor %}

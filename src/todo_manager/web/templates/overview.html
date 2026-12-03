@@ -1,3 +1,8 @@
 {% extends "base.html" %}
 {% block title %}Overview · ToDo Manager{% endblock %}
-{% block content %}<h1>Overview</h1>{% endblock %}
+{% block content %}
+<h1>Overview</h1>
+<div id="overview" hx-get="/fragments/overview" hx-trigger="every {{ poll_seconds }}s" hx-swap="innerHTML">
+  {% include "_overview.html" %}
+</div>
+{% endblock %}
