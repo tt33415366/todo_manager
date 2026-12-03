@@ -32,9 +32,8 @@ def test_detail_shows_brief_tasks_in_order_and_activity(web, signed_in, seed):
     html = signed_in.get(f"/lists/{list_id}").text
 
     assert "Ship v1" in html and "<strong>Release</strong>" in html
-    assert [html.index(t) for t in ("first", "second", "third")] == sorted(
-        html.index(t) for t in ("first", "second", "third")
-    )
+    marks = [f"<strong>{t}</strong>" for t in ("first", "second", "third")]
+    assert [html.index(m) for m in marks] == sorted(html.index(m) for m in marks)
     assert "agent:claude" in html and "<em>fine</em>" in html
     assert "out of scope" in html
     assert "Overdue" in html and "1/2" in html

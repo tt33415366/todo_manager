@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}New List · ToDo Manager{% endblock %}
+{% block content %}
+<h1>New List</h1>
+<form method="post" action="/lists" class="stack">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label for="title">Title</label>
+  <input id="title" name="title" required maxlength="200" autofocus>
+  <label for="project_id">Project</label>
+  <select id="project_id" name="project_id">
+    {% for project in projects %}
+    <option value="{{ project.id }}" {{ 'selected' if (selected == project.id) or (selected is none and project.is_inbox) }}>{{ project.name }}</option>
+    {% endfor %}
+  </select>
+  <label for="deadline">Deadline (optional)</label>
+  <input id="deadline" name="deadline" type="date">
+  <label for="brief">Brief (Markdown, optional)</label>
+  <textarea id="brief" name="brief"></textarea>
+  <label for="tasks">Tasks (one title per line, optional)</label>
+  <textarea id="tasks" name="tasks"></textarea>
+  <div class="actions"><button type="submit">Create List</button> <a href="/">Cancel</a></div>
+</form>
+{% endblock %}

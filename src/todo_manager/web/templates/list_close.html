@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Close {{ lst.title }} · ToDo Manager{% endblock %}
+{% block content %}
+<p class="meta"><a href="/lists/{{ lst.id }}">← {{ lst.title }}</a></p>
+<h1>Close “{{ lst.title }}”</h1>
+
+<h2>Complete</h2>
+<p class="hint">Every Task must be done or deferred. The Retrospective is optional for you; Agents must write one.</p>
+<form method="post" action="/lists/{{ lst.id }}/complete" class="stack">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label for="retrospective">Retrospective (Markdown)</label>
+  <textarea id="retrospective" name="retrospective" placeholder="{{ template_hint }}">{{ lst.retrospective }}</textarea>
+  <div><button type="submit">Mark as done</button></div>
+</form>
+
+<h2>Abandon</h2>
+<form method="post" action="/lists/{{ lst.id }}/abandon" class="stack">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label for="reason">Reason</label>
+  <input id="reason" name="reason" required>
+  <div><button type="submit" class="danger">Abandon List</button></div>
+</form>
+{% endblock %}

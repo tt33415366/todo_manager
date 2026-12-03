@@ -1,3 +1,13 @@
+{% from "_macros.html" import button with context %}
+<div class="actions">
+  <a class="button secondary" href="/lists/{{ lst.id }}/edit">Edit</a>
+  {% if lst.status == 'open' %}
+    <a class="button secondary" href="/lists/{{ lst.id }}/close">Close…</a>
+  {% else %}
+    {{ button("/lists/%d/reopen"|format(lst.id), "Reopen", css="secondary") }}
+  {% endif %}
+  {{ button("/lists/%d/delete"|format(lst.id), "Delete", confirm="Delete this List and its Tasks permanently?", css="danger") }}
+</div>
 {% set p = progress(lst) %}
 {% set late = is_overdue(lst.deadline, lst.status, today) %}
 <p class="meta">
