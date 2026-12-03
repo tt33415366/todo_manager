@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}Setup guide · ToDo Manager{% endblock %}
+{% block content %}
+<h1>Connect an Agent</h1>
+
+{% if token %}
+<section class="notice">
+  <h2>Token issued for “{{ name }}”</h2>
+  <p>Copy it now. It is stored only as a hash and <strong>cannot be shown again</strong>. Every snippet below already contains it.</p>
+  <code class="secret">{{ token }}</code>
+</section>
+{% else %}
+<p class="hint">Snippets show <code>&lt;YOUR_AGENT_TOKEN&gt;</code>. Issue a token to fill it in:</p>
+<form method="post" action="/tokens" class="row">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input name="name" placeholder="Agent name, e.g. claude-laptop" required maxlength="100">
+  <button type="submit">Issue token</button>
+  <a href="/tokens">Manage tokens</a>
+</form>
+{% endif %}
+
+<h2>Server address</h2>
+<p class="hint">Pick the address the Agent's machine can reach. Your choice is remembered in this browser only.</p>
+<div class="row">
+  <select id="server-url">
+    {% for candidate in candidates %}
+    <option value="{{ candidate.url }}" {{ 'selected' if candidate.url == chosen }}>{{ candidate.label }} — {{ candidate.url }}</option>
+    {% endfor %}
+    <option value="__custom__">Custom…</option>
+  </select>
+  <input id="server-custom" placeholder="https://todo.example.com" hidden>
+</div>
+<p class="notice" id="loopback-warning" {{ 'hidden' if not chosen_is_loopback }}>This address is loopback: Agents on other devices cannot reach it.</p>
+{% if listens_on_loopback %}
+<p class="notice" id="listen-warning">The server listens only on loopback (<code>host = "127.0.0.1"</code>), so remote Agents cannot connect. Set <code>host = "0.0.0.0"</code> in the config file (or start with <code>--host 0.0.0.0</code>) and restart.</p>
+{% endif %}
+
+<h2>MCP configuration</h2>
+<div class="tabs">
+  {% for s in snippets %}<button type="button" class="secondary" data-tab="{{ s.id }}">{{ s.label }}</button>{% endfor %}
+</div>
+{% for s in snippets %}
+<section data-panel="{{ s.id }}">
+  <p class="hint">{{ s.hint }}</p>
+  <pre id="snippet-{{ s.id }}" data-template="{{ s.template }}">{{ s.rendered }}</pre>
+  <button type="button" data-copy="snippet-{{ s.id }}">Copy</button>
+</section>
+{% endfor %}
+
+<h2>Agent workflow text</h2>
+<p class="hint">Paste into <code>AGENTS.md</code>, a Cursor rule or <code>CLAUDE.md</code> so Agents know when to use the tools. The same text is sent to MCP clients as the server instructions.</p>
+<pre id="workflow-text">{{ workflow_text }}</pre>
+<button type="button" data-copy="workflow-text">Copy</button>
+
+<script>window.TODO_SENTINEL = {{ server_sentinel|tojson }};</script>
+<script src="/static/setup.js" defer></script>
+{% endblock %}

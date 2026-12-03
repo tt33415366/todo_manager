@@ -6,6 +6,7 @@ from .deps import get_session
 from .forms import see_other
 from .render import render
 from .router import mutating, protected
+from .setup_page import render_setup
 
 
 @protected.get("/tokens")
@@ -17,9 +18,7 @@ def tokens_page(request: Request, session: Session = Depends(get_session)):
 def issue(request: Request, name: str = Form(...), session: Session = Depends(get_session)):
     row, plaintext = issue_agent_token(session, name)
     session.commit()
-    response = render(request, "token_issued.html", nav=True, active="tokens", name=row.name, token=plaintext)
-    response.headers["Cache-Control"] = "no-store"
-    return response
+    return render_setup(request, token=plaintext, name=row.name)
 
 
 @mutating.post("/tokens/{token_id}/revoke")

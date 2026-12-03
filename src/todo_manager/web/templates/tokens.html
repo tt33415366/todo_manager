@@ -4,6 +4,7 @@
 {% block content %}
 <h1>Agent Tokens</h1>
 <p class="hint">Each Agent gets its own token. The name you choose is what appears as <code>agent:&lt;name&gt;</code> in every Activity.</p>
+<p><a href="/setup">Setup guide →</a> (issuing a token there or here shows ready-to-paste configuration).</p>
 <form method="post" action="/tokens" class="row">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <input name="name" placeholder="Agent name, e.g. claude-laptop" required maxlength="100">

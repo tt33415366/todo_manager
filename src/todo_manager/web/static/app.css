@@ -46,3 +46,7 @@ textarea { font:inherit; padding:.5rem .6rem; border:1px solid var(--line); bord
 table.wide { width:100%; } table.wide td { padding:.5rem .5rem .5rem 0; border-bottom:1px solid var(--line); }
 .notice { background:#fff6d6; border:1px solid #e8d48a; border-radius:8px; padding:.7rem 1rem; }
 code.secret { display:block; padding:.6rem .8rem; background:var(--card); border:1px solid var(--line); border-radius:6px; word-break:break-all; }
+.tabs { display:flex; gap:.4rem; margin:.5rem 0; }
+.tabs button.active { background:var(--accent); color:#fff; }
+pre { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:.8rem 1rem; overflow-x:auto; white-space:pre-wrap; word-break:break-word; }
+[hidden] { display:none !important; }
