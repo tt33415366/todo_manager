@@ -1,4 +1,4 @@
-﻿import pytest
+import pytest
 
 from todo_manager.config import ConfigError, load_settings
 

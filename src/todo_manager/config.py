@@ -1,4 +1,4 @@
-﻿import os
+import os
 import tomllib
 from collections.abc import Mapping
 from dataclasses import dataclass
