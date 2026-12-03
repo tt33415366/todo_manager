@@ -6,10 +6,12 @@
 <div id="list-body" hx-get="/fragments/lists/{{ lst.id }}" hx-trigger="every {{ poll_seconds }}s" hx-swap="innerHTML">
   {% include "_list_body.html" %}
 </div>
+{% if lst.status == 'open' %}
 <h2>Add Tasks</h2>
 <form method="post" action="/lists/{{ lst.id }}/tasks" class="stack">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <textarea name="titles" placeholder="One Task title per line" required></textarea>
   <div><button type="submit">Add</button></div>
 </form>
+{% endif %}
 {% endblock %}

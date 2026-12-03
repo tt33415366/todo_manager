@@ -35,6 +35,10 @@ def install_web(app: FastAPI) -> None:
             return render(request, "error.html", status_code=404, message="Not Found")
         return render(request, "error.html", status_code=400, message="Invalid form data")
 
+    @app.exception_handler(OverflowError)
+    async def id_out_of_range(request: Request, _exc: OverflowError):
+        return render(request, "error.html", status_code=404, message="Not Found")
+
     @app.exception_handler(DomainError)
     async def domain_error(request: Request, exc: DomainError):
         if isinstance(exc, NotFoundError):

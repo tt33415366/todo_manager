@@ -162,6 +162,24 @@ def test_detail_page_shows_state_dependent_controls(web, owner, seed):
     closed_html = owner.get(f"/lists/{list_id}").text
     assert f'action="/lists/{list_id}/reopen"' in closed_html
     assert f'href="/lists/{list_id}/close"' not in closed_html
+    assert f'action="/lists/{list_id}/tasks"' not in closed_html
+
+
+HUGE = "99999999999999999999999"
+
+
+def test_overflowing_ids_are_404_pages_not_500s(web, owner):
+    responses = [
+        owner.get(f"/lists/{HUGE}/edit"),
+        owner.get(f"/lists/{HUGE}"),
+        owner.get(f"/tasks/{HUGE}"),
+        owner.post("/lists", title="x", project_id=HUGE),
+        owner.post(f"/tasks/{HUGE}/start"),
+    ]
+
+    for response in responses:
+        assert response.status_code == 404
+        assert "Not found" in response.text and "<html" in response.text
 
 
 def test_overview_links_to_new_list(web, owner):
