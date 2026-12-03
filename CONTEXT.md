@@ -73,6 +73,10 @@ The secret the Human uses to sign in to the web UI, generated on first start.
 An append-only record of one change: what changed, which Actor made it, and when.
 _Avoid_: Event, audit entry
 
+**Settings**:
+The server parameters the Human can adjust from the web UI, each taking its value from a command-line flag, an environment variable, the config file, or a default. Some changes only apply after a restart.
+_Avoid_: Config (for the values themselves; "config page" and "config file" remain as names of the UI page and the file)
+
 ## Content and time
 
 **Brief**:

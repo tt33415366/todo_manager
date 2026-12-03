@@ -3,16 +3,33 @@
 {% block content %}
 <header class="pagehead">
   <div>
-    <p class="kicker">Effective settings</p>
+    <p class="kicker">Settings</p>
     <h1>Config</h1>
   </div>
 </header>
-<p class="meta">Effective settings. Precedence: command-line flags &gt; <code>TODO_MANAGER_*</code> environment variables &gt; config file &gt; defaults. Change them in the config file or on the command line, then restart the server.</p>
+<p class="meta">Precedence: command-line flags &gt; <code>TODO_MANAGER_*</code> environment variables &gt; config file &gt; defaults. Saving writes to the config file. Fields set by a flag or environment variable cannot be edited here.</p>
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+{% if saved %}<p class="notice">Saved.</p>{% endif %}
+{% if pending %}<p class="notice" id="pending-restart">Pending restart: {{ pending|join(', ') }} will change only after the server is restarted.</p>{% endif %}
+<form method="post" action="/config" class="stack">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label for="host">host (restart required)</label>
+  <input id="host" name="host" value="{{ values.host }}" required {{ 'disabled' if 'host' in overridden }}>
+  {% if 'host' in overridden %}<span class="meta">Overridden by {{ 'command-line flag' if settings.sources.host == 'cli' else 'environment variable' }}.</span>{% endif %}
+  {% if 'host' in pending %}<span class="meta">Running: {{ settings.host }}</span>{% endif %}
+  <label for="port">port (restart required)</label>
+  <input id="port" name="port" type="number" min="1" max="65535" value="{{ values.port }}" required {{ 'disabled' if 'port' in overridden }}>
+  {% if 'port' in overridden %}<span class="meta">Overridden by {{ 'command-line flag' if settings.sources.port == 'cli' else 'environment variable' }}.</span>{% endif %}
+  {% if 'port' in pending %}<span class="meta">Running: {{ settings.port }}</span>{% endif %}
+  <label for="public_url">public_url</label>
+  <input id="public_url" name="public_url" value="{{ values.public_url or '' }}" placeholder="not set" {{ 'disabled' if 'public_url' in overridden }}>
+  {% if 'public_url' in overridden %}<span class="meta">Overridden by {{ 'command-line flag' if settings.sources.public_url == 'cli' else 'environment variable' }}.</span>{% endif %}
+  <label for="poll_interval_seconds">poll_interval_seconds</label>
+  <input id="poll_interval_seconds" name="poll_interval_seconds" type="number" min="1" value="{{ values.poll_interval_seconds }}" required {{ 'disabled' if 'poll_interval_seconds' in overridden }}>
+  {% if 'poll_interval_seconds' in overridden %}<span class="meta">Overridden by {{ 'command-line flag' if settings.sources.poll_interval_seconds == 'cli' else 'environment variable' }}.</span>{% endif %}
+  <div class="actions"><button type="submit">Save</button></div>
+</form>
 <table class="kv">
-  <tr><th>host</th><td>{{ settings.host }}</td></tr>
-  <tr><th>port</th><td>{{ settings.port }}</td></tr>
-  <tr><th>public_url</th><td>{{ settings.public_url or 'not set' }}</td></tr>
-  <tr><th>poll_interval_seconds</th><td>{{ settings.poll_interval_seconds }}</td></tr>
   <tr><th>data directory</th><td>{{ settings.data_dir }}</td></tr>
   <tr><th>config file</th><td>{{ settings.config_path }}</td></tr>
   <tr><th>database</th><td>{{ database }}</td></tr>

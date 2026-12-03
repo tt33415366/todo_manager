@@ -1,7 +1,9 @@
+import json
 import os
+import re
 import tomllib
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 ENV_PREFIX = "TODO_MANAGER_"
@@ -39,20 +41,11 @@ class Settings:
     port: int = 8866
     public_url: str | None = None
     poll_interval_seconds: int = 15
+    # Where each key's value came from: "cli", "env" or "file"; keys left at their default are absent.
+    sources: Mapping[str, str] = field(default_factory=dict, compare=False)
 
 
-def load_settings(
-    cli: Mapping[str, object] | None = None,
-    env: Mapping[str, str] | None = None,
-) -> Settings:
-    cli = {key: value for key, value in (cli or {}).items() if value is not None}
-    env = os.environ if env is None else env
-
-    data_dir = Path(cli.get("data_dir") or env.get(ENV_PREFIX + "DATA_DIR") or DEFAULT_DATA_DIR).expanduser()
-    config_path = Path(
-        cli.get("config") or env.get(ENV_PREFIX + "CONFIG") or data_dir / "config.toml"
-    ).expanduser()
-
+def read_file_values(config_path: Path) -> dict[str, object]:
     try:
         if not config_path.exists():
             config_path.parent.mkdir(parents=True, exist_ok=True)
@@ -67,18 +60,67 @@ def load_settings(
     unknown = sorted(set(file_values) - set(FILE_KEYS))
     if unknown:
         raise ConfigError(f"Unknown keys in {config_path}: {', '.join(unknown)}")
+    return file_values
+
+
+def parse_text_value(key: str, raw: object) -> object:
+    try:
+        return FILE_KEYS[key](raw)
+    except (TypeError, ValueError) as error:
+        raise ConfigError(f"Invalid value for {key}: {raw!r}") from error
+
+
+def check_ranges(values: Mapping[str, object]) -> None:
+    for key, minimum, maximum in (("port", 1, 65535), ("poll_interval_seconds", 1, None)):
+        if key in values and not (minimum <= values[key] <= (maximum or values[key])):
+            raise ConfigError(f"Invalid value for {key}: {values[key]!r} (must be >= {minimum}" + (f" and <= {maximum})" if maximum else ")"))
+
+
+def save_file_values(config_path: Path, values: Mapping[str, object]) -> None:
+    """Rewrite only the given keys in the config file, keeping every comment and other line."""
+    try:
+        text = config_path.read_text(encoding="utf-8")
+        for key, value in values.items():
+            line = f'# {key} = ""' if value is None else f"{key} = {json.dumps(value)}"
+            text, count = re.subn(
+                rf"^#?[ \t]*{key}[ \t]*=.*$", lambda _: line, text, count=1, flags=re.MULTILINE,
+            )
+            if not count:
+                text = text.rstrip("\n") + f"\n{line}\n"
+        config_path.write_text(text, encoding="utf-8")
+    except OSError as error:
+        raise ConfigError(f"Cannot write {config_path}: {error}") from error
+
+
+def load_settings(
+    cli: Mapping[str, object] | None = None,
+    env: Mapping[str, str] | None = None,
+) -> Settings:
+    cli = {key: value for key, value in (cli or {}).items() if value is not None}
+    env = os.environ if env is None else env
+
+    data_dir = Path(cli.get("data_dir") or env.get(ENV_PREFIX + "DATA_DIR") or DEFAULT_DATA_DIR).expanduser()
+    config_path = Path(
+        cli.get("config") or env.get(ENV_PREFIX + "CONFIG") or data_dir / "config.toml"
+    ).expanduser()
+
+    file_values = read_file_values(config_path)
 
     values: dict[str, object] = {}
+    sources: dict[str, str] = {}
     for key, expected in FILE_KEYS.items():
         env_value = env.get(ENV_PREFIX + key.upper())
         from_file = False
         if key in cli:
             raw = cli[key]
+            sources[key] = "cli"
         elif env_value is not None:
             raw = env_value
+            sources[key] = "env"
         elif key in file_values:
             raw = file_values[key]
             from_file = True
+            sources[key] = "file"
         else:
             continue
         if from_file:
@@ -86,15 +128,10 @@ def load_settings(
                 raise ConfigError(f"Invalid value for {key} in {config_path}: expected {expected.__name__}, got {raw!r}")
             values[key] = raw
         else:
-            try:
-                values[key] = expected(raw)
-            except (TypeError, ValueError) as error:
-                raise ConfigError(f"Invalid value for {key}: {raw!r}") from error
+            values[key] = parse_text_value(key, raw)
 
-    for key, minimum, maximum in (("port", 1, 65535), ("poll_interval_seconds", 1, None)):
-        if key in values and not (minimum <= values[key] <= (maximum or values[key])):
-            raise ConfigError(f"Invalid value for {key}: {values[key]!r} (must be >= {minimum}" + (f" and <= {maximum})" if maximum else ")"))
+    check_ranges(values)
     if not values.get("public_url"):
         values.pop("public_url", None)
 
-    return Settings(data_dir=data_dir, config_path=config_path, **values)
+    return Settings(data_dir=data_dir, config_path=config_path, sources=sources, **values)

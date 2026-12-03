@@ -103,3 +103,25 @@ def test_os_error_is_wrapped(tmp_path):
         load_settings(cli={"data_dir": blocker / "sub"}, env={})
     with pytest.raises(ConfigError, match="test_os_error_is_wrapped0"):
         load_settings(cli={"data_dir": tmp_path, "config": tmp_path}, env={})
+
+
+def test_sources_record_where_each_value_came_from(tmp_path):
+    (tmp_path / "config.toml").write_text("port = 9000\n", encoding="utf-8")
+    settings = load_settings(
+        cli={"data_dir": tmp_path, "host": "1.2.3.4"}, env={"TODO_MANAGER_POLL_INTERVAL_SECONDS": "20"},
+    )
+
+    assert settings.sources == {"host": "cli", "port": "file", "poll_interval_seconds": "env"}
+
+
+def test_save_file_values_replaces_only_the_given_keys(tmp_path):
+    from todo_manager.config import save_file_values
+
+    load_settings(cli={"data_dir": tmp_path}, env={})
+    path = tmp_path / "config.toml"
+    save_file_values(path, {"port": 9100, "public_url": "https://a.example"})
+    save_file_values(path, {"public_url": None})
+
+    text = path.read_text(encoding="utf-8")
+    assert "port = 9100" in text and '# public_url = ""' in text and "# How often open pages refresh" in text
+    assert load_settings(cli={"data_dir": tmp_path}, env={}).port == 9100

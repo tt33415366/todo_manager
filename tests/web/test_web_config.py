@@ -32,3 +32,73 @@ def test_navigation_links_every_page(signed_in):
 
     for href in ('href="/"', 'href="/history"', 'href="/config"'):
         assert href in html
+
+
+def _file(web):
+    return web.settings.config_path.read_text(encoding="utf-8")
+
+
+def test_saving_updates_file_keeps_comments_and_applies_live_values(web, owner):
+    response = owner.post(
+        "/config", host="0.0.0.0", port="8866",
+        public_url="https://todo.example.com", poll_interval_seconds="30",
+    )
+
+    assert response.status_code == 303
+    text = _file(web)
+    assert 'public_url = "https://todo.example.com"' in text
+    assert "poll_interval_seconds = 30" in text
+    assert "# Address the server listens on." in text
+    assert web.app.state.settings.public_url == "https://todo.example.com"
+    assert web.app.state.settings.poll_interval_seconds == 30
+    assert "Saved." in owner.get("/config?saved=1").text
+
+
+def test_clearing_public_url_comments_it_out_again(web, owner):
+    owner.post("/config", host="0.0.0.0", port="8866", public_url="https://a.example", poll_interval_seconds="15")
+    owner.post("/config", host="0.0.0.0", port="8866", public_url="", poll_interval_seconds="15")
+
+    assert '# public_url = ""' in _file(web)
+    assert web.app.state.settings.public_url is None
+
+
+def test_host_and_port_changes_wait_for_restart(web, owner):
+    owner.post("/config", host="127.0.0.1", port="9001", public_url="", poll_interval_seconds="15")
+
+    assert web.app.state.settings.port == 8866 and web.app.state.settings.host == "0.0.0.0"
+    html = owner.get("/config").text
+    assert 'id="pending-restart"' in html and "host, port" in html
+    assert "port = 9001" in _file(web)
+
+
+def test_no_pending_notice_when_file_matches_running(owner):
+    assert 'id="pending-restart"' not in owner.get("/config").text
+
+
+@pytest.mark.parametrize(
+    "field, value", [("port", "0"), ("port", "abc"), ("poll_interval_seconds", "0"), ("host", " ")],
+)
+def test_invalid_values_show_an_error_and_leave_the_file_alone(web, owner, field, value):
+    before = _file(web)
+    data = {"host": "0.0.0.0", "port": "8866", "public_url": "", "poll_interval_seconds": "15", field: value}
+
+    response = owner.post("/config", **data)
+
+    assert response.status_code == 422 and field in response.text
+    assert _file(web) == before
+
+
+def test_overridden_fields_are_disabled_and_ignored(web, owner):
+    object.__setattr__(web.app.state.settings, "sources", {"port": "env"})
+
+    html = owner.get("/config").text
+    owner.post("/config", host="0.0.0.0", port="9999", public_url="", poll_interval_seconds="15")
+
+    assert "Overridden by environment variable" in html and "disabled" in html
+    assert "port = 9999" not in _file(web)
+
+
+def test_saving_requires_csrf(signed_in):
+    response = signed_in.post("/config", data={"host": "0.0.0.0", "port": "8866", "poll_interval_seconds": "15"})
+
+    assert response.status_code == 403
