@@ -1,5 +1,7 @@
 import hashlib
 import hmac
+import os
+import re
 import secrets
 import time
 from pathlib import Path
@@ -12,21 +14,30 @@ from ..domain.tokens import OWNER_TOKEN_KEY
 COOKIE = "todo_manager_session"
 MAX_AGE = 30 * 24 * 3600
 SECRET_FILE = "session_secret"
+_VALID_SECRET = re.compile(r"[0-9a-f]{64}")
 
 
 def load_secret(data_dir: Path) -> bytes:
     """The key for session cookies and CSRF tokens, kept in a file next to (not inside) the database."""
     path = data_dir / SECRET_FILE
     try:
-        with open(path, "x", encoding="ascii") as handle:
+        fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+    except FileExistsError:
+        pass
+    else:
+        with os.fdopen(fd, "w", encoding="ascii") as handle:
             handle.write(secrets.token_hex(32))
         try:
             path.chmod(0o600)
         except OSError:
             pass
-    except FileExistsError:
-        pass
-    return bytes.fromhex(path.read_text(encoding="ascii").strip())
+    for attempt in range(20):  # a racing first starter may not have finished writing yet
+        text = path.read_text(encoding="ascii", errors="replace").strip()
+        if _VALID_SECRET.fullmatch(text):
+            return bytes.fromhex(text)
+        if attempt < 19:
+            time.sleep(0.05)
+    raise RuntimeError(f"{path} is empty or corrupt; delete it to generate a new session secret (this signs everyone out)")
 
 
 def _mac(secret: bytes, message: str) -> str:

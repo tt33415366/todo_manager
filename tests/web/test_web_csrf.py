@@ -1,6 +1,7 @@
 import re
 import time
 
+import pytest
 from sqlalchemy.orm import Session
 
 from todo_manager.domain.models import Setting
@@ -17,6 +18,20 @@ def test_secret_lives_in_a_file_not_the_database(web):
     assert web.app.state.session_secret == first
     with Session(web.engine) as session:
         assert session.get(Setting, "session_secret") is None
+
+
+def test_empty_or_truncated_secret_file_is_refused(tmp_path):
+    path = tmp_path / "session_secret"
+    for bad in ("", "a" * 63, "g" * 64, "a" * 65):
+        path.write_text(bad)
+        with pytest.raises(RuntimeError, match="session_secret"):
+            load_secret(tmp_path)
+
+
+def test_valid_secret_file_is_reused(tmp_path):
+    (tmp_path / "session_secret").write_text("ab" * 32 + "\n")
+
+    assert load_secret(tmp_path) == bytes.fromhex("ab" * 32)
 
 
 def test_non_canonical_expiry_is_rejected(web):
