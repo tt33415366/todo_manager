@@ -20,4 +20,4 @@ def session_value(session: Session) -> str | None:
 
 def is_owner(session: Session, cookie_value: str | None) -> bool:
     expected = session_value(session)
-    return expected is not None and cookie_value is not None and hmac.compare_digest(expected, cookie_value)
+    return expected is not None and cookie_value is not None and hmac.compare_digest(expected.encode(), cookie_value.encode())

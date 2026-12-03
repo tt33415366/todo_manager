@@ -73,3 +73,12 @@ def test_login_page_redirects_when_already_signed_in(web):
     sign_in(web)
 
     assert web.http.get("/login").status_code == 303
+
+
+def test_non_ascii_session_cookie_is_rejected_without_crashing(web):
+    headers = {"Cookie": f"{COOKIE}=é".encode("utf-8")}
+
+    assert web.http.get("/login", headers=headers).status_code == 200
+    response = web.http.get("/", headers=headers)
+    assert response.status_code == 303
+    assert response.headers["location"].startswith("/login")
