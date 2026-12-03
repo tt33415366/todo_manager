@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% from "_macros.html" import button with context %}
+{% block title %}Tokens · ToDo Manager{% endblock %}
+{% block content %}
+<h1>Agent Tokens</h1>
+<p class="hint">Each Agent gets its own token. The name you choose is what appears as <code>agent:&lt;name&gt;</code> in every Activity.</p>
+<form method="post" action="/tokens" class="row">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input name="name" placeholder="Agent name, e.g. claude-laptop" required maxlength="100">
+  <button type="submit">Issue token</button>
+</form>
+<table class="kv wide">
+  <tr><th>Name</th><th>Created</th><th>Last used</th><th></th></tr>
+  {% for token in tokens %}
+  <tr>
+    <td>{{ token.name }}</td>
+    <td class="meta">{{ token.created_at|localtime }}</td>
+    <td class="meta">{{ token.last_used_at|localtime if token.last_used_at else 'never' }}</td>
+    <td class="actions">
+      {% if token.revoked_at %}<span class="badge deferred">revoked {{ token.revoked_at|localtime }}</span>
+      {% else %}{{ button("/tokens/%d/revoke"|format(token.id), "Revoke", confirm="Revoke this token? The Agent will lose access immediately.", css="danger") }}{% endif %}
+    </td>
+  </tr>
+  {% else %}
+  <tr><td colspan="4" class="empty">No tokens yet.</td></tr>
+  {% endfor %}
+</table>
+{% endblock %}

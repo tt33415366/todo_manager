@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Token issued · ToDo Manager{% endblock %}
+{% block content %}
+<h1>Token issued for “{{ name }}”</h1>
+<p class="notice">Copy this token now. It is stored only as a hash and <strong>cannot be shown again</strong>.</p>
+<code class="secret">{{ token }}</code>
+<p class="hint">Use it as a Bearer token for the MCP endpoint <code>/mcp</code>.</p>
+<p><a href="/tokens">Back to tokens</a></p>
+{% endblock %}

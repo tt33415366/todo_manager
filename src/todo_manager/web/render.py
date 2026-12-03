@@ -35,7 +35,7 @@ def make_templates() -> Jinja2Templates:
     return templates
 
 
-def render(request: Request, name: str, status_code: int = 200, **context):
+def render(request: Request, name: str, /, status_code: int = 200, **context):
     context.setdefault("poll_seconds", request.app.state.settings.poll_interval_seconds)
     context.setdefault("status_code", status_code)
     cookie = request.cookies.get(COOKIE, "")
