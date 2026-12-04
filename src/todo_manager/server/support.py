@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from ..domain.actors import Actor
 from ..domain.errors import DomainError, RuleViolation
 from ..domain.lists import TaskDraft
+from ..domain.transaction import transaction
 from .auth import current_actor
 
 
@@ -49,13 +50,8 @@ def unit_of_work(session_factory: sessionmaker[Session]) -> Iterator[tuple[Sessi
     actor = current_actor.get()
     if actor is None:
         raise ToolError("Not authenticated")
-    with session_factory() as session:
-        try:
+    try:
+        with transaction(session_factory) as session:
             yield session, actor
-            session.commit()
-        except DomainError as error:
-            session.rollback()
-            raise ToolError(describe(error)) from error
-        except BaseException:
-            session.rollback()
-            raise
+    except DomainError as error:
+        raise ToolError(describe(error)) from error

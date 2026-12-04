@@ -8,7 +8,7 @@ from ..domain.lists import (
 from ..domain.projects import list_projects
 from ..domain.retrospective import RETROSPECTIVE_TEMPLATE
 from ..domain.tasks import add_tasks
-from .deps import get_session
+from .deps import WriteSession, get_session
 from .forms import HUMAN, form_date, see_other
 from .render import render
 from .router import mutating, protected
@@ -34,19 +34,18 @@ def new_list_form(request: Request, project_id: str = "", session: Session = Dep
 
 @mutating.post("/lists")
 def create(
+    session: WriteSession,
     title: str = Form(...),
     project_id: int = Form(...),
     deadline: str = Form(""),
     brief: str = Form(""),
     tasks: str = Form(""),
-    session: Session = Depends(get_session),
 ):
     due = form_date(deadline)
     lst = create_list(
         session, HUMAN, title, project_id=project_id, brief=brief, deadline=due,
         tasks=[TaskDraft(t) for t in lines(tasks)],
     )
-    session.commit()
     return see_other(f"/lists/{lst.id}")
 
 
@@ -62,19 +61,18 @@ def edit_form(list_id: int, request: Request, session: Session = Depends(get_ses
 @mutating.post("/lists/{list_id}/edit")
 def edit(
     list_id: int,
+    session: WriteSession,
     title: str = Form(...),
     brief: str = Form(""),
     deadline: str = Form(""),
     retrospective: str = Form(""),
     project_id: int = Form(...),
-    session: Session = Depends(get_session),
 ):
     due = form_date(deadline)
     update_list(
         session, HUMAN, list_id, title=title, brief=brief, deadline=due,
         retrospective=retrospective, project_id=project_id,
     )
-    session.commit()
     return see_other(f"/lists/{list_id}")
 
 
@@ -88,36 +86,31 @@ def close_form(list_id: int, request: Request, session: Session = Depends(get_se
 
 
 @mutating.post("/lists/{list_id}/complete")
-def complete(list_id: int, retrospective: str = Form(""), session: Session = Depends(get_session)):
+def complete(list_id: int, session: WriteSession, retrospective: str = Form("")):
     complete_list(session, HUMAN, list_id, retrospective)
-    session.commit()
     return see_other(f"/lists/{list_id}")
 
 
 @mutating.post("/lists/{list_id}/abandon")
-def abandon(list_id: int, reason: str = Form(""), session: Session = Depends(get_session)):
+def abandon(list_id: int, session: WriteSession, reason: str = Form("")):
     abandon_list(session, HUMAN, list_id, reason)
-    session.commit()
     return see_other(f"/lists/{list_id}")
 
 
 @mutating.post("/lists/{list_id}/reopen")
-def reopen(list_id: int, session: Session = Depends(get_session)):
+def reopen(list_id: int, session: WriteSession):
     reopen_list(session, HUMAN, list_id)
-    session.commit()
     return see_other(f"/lists/{list_id}")
 
 
 @mutating.post("/lists/{list_id}/delete")
-def delete(list_id: int, session: Session = Depends(get_session)):
+def delete(list_id: int, session: WriteSession):
     delete_list(session, HUMAN, list_id)
-    session.commit()
     return see_other("/")
 
 
 @mutating.post("/lists/{list_id}/tasks")
-def add(list_id: int, titles: str = Form(""), session: Session = Depends(get_session)):
+def add(list_id: int, session: WriteSession, titles: str = Form("")):
     drafts = [TaskDraft(t) for t in lines(titles)]
     add_tasks(session, HUMAN, list_id, drafts)
-    session.commit()
     return see_other(f"/lists/{list_id}")
