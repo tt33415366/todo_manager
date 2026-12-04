@@ -10,7 +10,7 @@ from .actors import Actor
 from .common import UNSET, require_text
 from .errors import NotFoundError, PermissionDenied, RuleViolation
 from .lists import TaskDraft, build_task, get_list, require_open
-from .models import Task, TaskStatus, utcnow
+from .models import List, Task, TaskStatus, utcnow
 
 UNFINISHED = (TaskStatus.OPEN, TaskStatus.IN_PROGRESS)
 FINISHED = (TaskStatus.DONE, TaskStatus.DEFERRED)
@@ -39,7 +39,7 @@ def _claimed_by(task: Task, actor: Actor) -> str | None:
     return None
 
 
-def _list_finished(lst) -> bool:
+def _list_finished(lst: List) -> bool:
     return all(sibling.status in FINISHED for sibling in lst.tasks)
 
 
