@@ -24,7 +24,7 @@
 {% endif %}
 
 <h2>Brief</h2>
-{% if lst.brief %}<div class="md">{{ lst.brief|markdown }}</div>{% else %}<p class="empty">No Brief.</p>{% endif %}
+{% if lst.brief %}<div class="md list-prose">{{ lst.brief|markdown }}</div>{% else %}<p class="empty">No Brief.</p>{% endif %}
 
 <h2>Tasks</h2>
 {% if lst.tasks %}
@@ -60,7 +60,7 @@
 {% endif %}
 
 <h2>Retrospective</h2>
-{% if lst.retrospective %}<div class="md">{{ lst.retrospective|markdown }}</div>{% else %}<p class="empty">No Retrospective yet.</p>{% endif %}
+{% if lst.retrospective %}<div class="md list-prose">{{ lst.retrospective|markdown }}</div>{% else %}<p class="empty">No Retrospective yet.</p>{% endif %}
 
 <h2>Activity</h2>
 <ul class="activity">

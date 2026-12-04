@@ -207,6 +207,10 @@ code { background: var(--tint); padding: .08rem .35rem; border-radius: 5px; font
 .md :first-child { margin-top: 0; }
 .md :last-child { margin-bottom: 0; }
 .md { max-width: 74ch; }
+.md.list-prose {
+  max-width: none; background: var(--surface); border: 1px solid var(--rule); border-left: 4px solid var(--accent);
+  border-radius: 12px; padding: .95rem 1.15rem; box-shadow: var(--shadow);
+}
 
 /* ---------- History timeline ---------- */
 .timeline { border-left: 2px solid var(--rule); margin: .5rem 0 0 .4rem; padding-left: 1.6rem; }
@@ -224,7 +228,11 @@ code { background: var(--tint); padding: .08rem .35rem; border-radius: 5px; font
 .entry a:hover { color: var(--accent-deep); }
 .entry.abandoned { opacity: .62; }
 
-.activity { font-size: .78rem; color: var(--muted); padding-left: 1.1rem; }
+.activity {
+  font-size: .78rem; color: var(--muted); list-style: none; margin: 0; padding: .95rem 1.15rem;
+  background: var(--surface); border: 1px solid var(--rule); border-left: 4px solid #b9ccc4;
+  border-radius: 12px; box-shadow: var(--shadow);
+}
 .activity li { margin: .25rem 0; }
 
 /* ---------- Tables, forms, notices ---------- */
