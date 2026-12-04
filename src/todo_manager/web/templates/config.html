@@ -24,13 +24,16 @@
   <label for="public_url">public_url</label>
   <input id="public_url" name="public_url" value="{{ values.public_url or '' }}" placeholder="not set" {{ 'disabled' if 'public_url' in overridden }}>
   {% if 'public_url' in overridden %}<span class="meta">Overridden by {{ 'command-line flag' if settings.sources.public_url == 'cli' else 'environment variable' }}.</span>{% endif %}
+  {% if 'public_url' in pending %}<span class="meta">Running: {{ settings.public_url or 'not set' }}</span>{% endif %}
   <label for="poll_interval_seconds">poll_interval_seconds</label>
   <input id="poll_interval_seconds" name="poll_interval_seconds" type="number" min="1" value="{{ values.poll_interval_seconds }}" required {{ 'disabled' if 'poll_interval_seconds' in overridden }}>
   {% if 'poll_interval_seconds' in overridden %}<span class="meta">Overridden by {{ 'command-line flag' if settings.sources.poll_interval_seconds == 'cli' else 'environment variable' }}.</span>{% endif %}
+  {% if 'poll_interval_seconds' in pending %}<span class="meta">Running: {{ settings.poll_interval_seconds }}</span>{% endif %}
   <label for="local_no_login">local_no_login</label>
   <input type="hidden" name="local_no_login" value="false" {{ 'disabled' if 'local_no_login' in overridden }}>
   <input id="local_no_login" name="local_no_login" type="checkbox" value="true" {{ 'checked' if values.local_no_login in (true, 'true') }} {{ 'disabled' if 'local_no_login' in overridden }}>
   <span class="meta">Let requests from this machine (not through a reverse proxy) use the web UI without signing in. Remote devices still need the Owner Token. Agents on /mcp always need an Agent Token.</span>
+  {% if 'local_no_login' in pending %}<span class="meta">Running: {{ 'on' if settings.local_no_login else 'off' }}</span>{% endif %}
   {% if 'local_no_login' in overridden %}<span class="meta">Overridden by {{ 'command-line flag' if settings.sources.local_no_login == 'cli' else 'environment variable' }}.</span>{% endif %}
   <div class="actions"><button type="submit">Save</button></div>
 </form>

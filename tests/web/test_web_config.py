@@ -1,4 +1,5 @@
 import pytest
+from fastapi.testclient import TestClient
 
 
 @pytest.fixture
@@ -127,3 +128,37 @@ def test_overridden_local_no_login_is_disabled_and_ignored(web, owner):
 
     assert "local_no_login = true" not in _file(web)
     assert "Overridden by command-line flag" in owner.get("/config").text
+
+
+def test_manual_file_edit_of_a_live_key_shows_as_pending(web, owner):
+    path = web.settings.config_path
+    path.write_text(path.read_text(encoding="utf-8").replace("local_no_login = false", "local_no_login = true"), encoding="utf-8")
+
+    html = owner.get("/config").text
+
+    assert 'id="pending-restart"' in html and "local_no_login" in html
+    assert "Running: off" in html
+
+
+def test_checkbox_form_posts_false_then_true_when_checked(web, owner):
+    base = {"csrf": owner.csrf, "host": "0.0.0.0", "port": "8866", "public_url": "", "poll_interval_seconds": "15"}
+
+    web.http.post("/config", data={**base, "local_no_login": ["false", "true"]})
+    assert web.app.state.settings.local_no_login is True
+
+    web.http.post("/config", data={**base, "local_no_login": ["false"]})
+    assert web.app.state.settings.local_no_login is False
+    assert "local_no_login = false" in _file(web)
+
+
+def test_turning_local_no_login_off_requires_login_again(web, owner):
+    def local():
+        return TestClient(web.app, follow_redirects=False, client=("127.0.0.1", 50000))
+
+    fields = dict(host="0.0.0.0", port="8866", public_url="", poll_interval_seconds="15")
+    owner.post("/config", local_no_login="true", **fields)
+    assert local().get("/config").status_code == 200
+
+    owner.post("/config", local_no_login="false", **fields)
+
+    assert local().get("/config").status_code == 303

@@ -50,7 +50,7 @@ Session cookies get the `Secure` flag only when the request scheme is `https`. `
 ## Security model
 
 - The Owner Token signs the Human in to the web UI; each Agent has its own Agent Token, bound to a name and individually revocable.
-- With `local_no_login` on, a Local request (TCP peer is loopback and no `X-Forwarded-For`, `Forwarded` or `X-Forwarded-Host` header) is signed in automatically; CSRF checks still apply. It affects the web UI only; `/mcp` always needs an Agent Token. Anyone who can make direct connections from this machine, including other local programs and users, gets Human access. Settings changes on the Config page do not toggle it.
+- With `local_no_login` on, a Local request (TCP peer is loopback and no `X-Forwarded-For`, `Forwarded` or `X-Forwarded-Host` header) is signed in automatically; CSRF checks still apply. It affects the web UI only; `/mcp` always needs an Agent Token. Anyone who can make direct connections from this machine, including other local programs and users, gets Human access. The Config page can toggle it and the change applies to new requests immediately; turning it off does not end browser sessions already signed in this way (run `reset-owner-token` to invalidate them).
 - Tokens are stored only as SHA-256 hashes. Plaintext is shown once, when issued.
 - `uv run todo-manager reset-owner-token [--data-dir] [--config]` issues a new Owner Token, which also invalidates existing browser sessions.
 - Session cookies and CSRF tokens are signed with the key in `<data-dir>/session_secret`. Deleting it generates a new key and signs everyone out.

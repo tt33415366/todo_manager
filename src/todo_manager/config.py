@@ -126,10 +126,14 @@ def _overridden(settings: Settings) -> frozenset[str]:
     return frozenset(key for key in EDITABLE if settings.sources.get(key) in ("cli", "env"))
 
 
+def _running_values(settings: Settings) -> dict[str, object]:
+    return {key: getattr(settings, key) for key in EDITABLE}
+
+
 def view_settings(settings: Settings) -> SettingsView:
     """The running values, overlaid with what the config file now says for keys nothing overrides."""
     overridden = _overridden(settings)
-    values = {key: getattr(settings, key) for key in EDITABLE}
+    values = _running_values(settings)
     error = None
     try:
         file_values = read_file_values(settings.config_path)
@@ -139,7 +143,7 @@ def view_settings(settings: Settings) -> SettingsView:
         if key not in overridden and key in file_values:
             values[key] = (file_values[key] or None) if key == "public_url" else file_values[key]
     pending = () if error else tuple(
-        key for key in RESTART_KEYS if key not in overridden and values[key] != getattr(settings, key)
+        key for key in EDITABLE if key not in overridden and values[key] != getattr(settings, key)
     )
     return SettingsView(values, overridden, pending, error)
 
@@ -147,7 +151,7 @@ def view_settings(settings: Settings) -> SettingsView:
 def rejected_view(settings: Settings, submitted: Mapping[str, str], error: str) -> SettingsView:
     """Show the running values with the rejected input put back in the form."""
     overridden = _overridden(settings)
-    values = {key: getattr(settings, key) for key in EDITABLE}
+    values = _running_values(settings)
     values.update({key: raw for key, raw in submitted.items() if key not in overridden})
     return SettingsView(values, overridden, (), error)
 

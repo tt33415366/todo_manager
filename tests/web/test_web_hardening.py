@@ -1,4 +1,6 @@
 import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session
 from starlette.websockets import WebSocketDisconnect
 
 from todo_manager.domain.actors import Actor
@@ -65,3 +67,29 @@ def test_websocket_scopes_get_no_further_than_the_mcp_wrapper(web):
     with pytest.raises(WebSocketDisconnect):
         with web.http.websocket_connect("/mcp"):
             pass
+
+
+def test_web_write_commits_before_the_response_is_sent(web, owner, monkeypatch):
+    events = []
+    real_commit = Session.commit
+
+    def commit(self):
+        events.append("commit")
+        return real_commit(self)
+
+    async def spy_app(scope, receive, send):
+        async def spy_send(message):
+            if message["type"] == "http.response.start" and scope["method"] == "POST":
+                events.append("response")
+            await send(message)
+
+        await web.app(scope, receive, spy_send)
+
+    http = TestClient(spy_app, follow_redirects=False)
+    http.cookies.update(web.http.cookies)
+    monkeypatch.setattr(Session, "commit", commit)
+
+    response = http.post("/projects", data={"csrf": owner.csrf, "name": "Kept"})
+
+    assert response.status_code == 303
+    assert events == ["commit", "response"]

@@ -1,3 +1,7 @@
+from sqlalchemy.orm import Session
+
+from todo_manager.domain.models import List
+
 EXPECTED_LIST_TOOLS = {
     "list_projects", "create_project", "list_lists", "get_list", "create_list",
     "update_list", "complete_list", "abandon_list", "reopen_list",
@@ -93,3 +97,19 @@ def test_update_list_sets_clears_and_moves(claude):
     assert cleared.data["deadline"] is None
     assert claude.call("update_list", list_id=list_id, deadline="soon").is_error
     assert claude.call("get_list", list_id=9999).is_error
+
+
+def test_a_failed_commit_is_an_error_and_persists_nothing(claude, monkeypatch):
+    real_commit = Session.commit
+
+    def fail_for_lists(self):  # the auth middleware commits too; only break the tool's write
+        if any(isinstance(obj, List) for obj in self.identity_map.values()):
+            raise RuntimeError("disk full")
+        return real_commit(self)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Session, "commit", fail_for_lists)
+        failed = claude.call("create_list", title="L")
+
+    assert failed.is_error
+    assert claude.call("list_lists", status="all").data["lists"] == []
