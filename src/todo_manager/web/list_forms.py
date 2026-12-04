@@ -6,8 +6,8 @@ from ..domain.lists import (
     TaskDraft, abandon_list, complete_list, create_list, delete_list, get_list, reopen_list, update_list,
 )
 from ..domain.projects import list_projects
+from ..domain.retrospective import RETROSPECTIVE_TEMPLATE
 from ..domain.tasks import add_tasks
-from ..server.workflow import RETROSPECTIVE_TEMPLATE
 from .deps import get_session
 from .forms import HUMAN, form_date, see_other
 from .render import render

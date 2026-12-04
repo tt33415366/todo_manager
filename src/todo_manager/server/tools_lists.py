@@ -6,9 +6,9 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from ..domain import lists as lists_svc
 from ..domain import projects as projects_svc
+from ..domain.retrospective import RETROSPECTIVE_TEMPLATE
 from .serialize import list_dict, project_dict
 from .support import TaskInput, drafts_from, given, parse_date, unit_of_work
-from .workflow import RETROSPECTIVE_TEMPLATE
 
 STATUS_FILTERS = ("open", "done", "abandoned", "all")
 
