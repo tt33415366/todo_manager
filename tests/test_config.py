@@ -125,3 +125,30 @@ def test_save_file_values_replaces_only_the_given_keys(tmp_path):
     text = path.read_text(encoding="utf-8")
     assert "port = 9100" in text and '# public_url = ""' in text and "# How often open pages refresh" in text
     assert load_settings(cli={"data_dir": tmp_path}, env={}).port == 9100
+
+
+def test_save_settings_applies_live_keys_and_leaves_restart_keys_pending(tmp_path):
+    from todo_manager.config import save_settings, view_settings
+
+    settings = load_settings(cli={"data_dir": tmp_path}, env={})
+
+    updated = save_settings(settings, {"port": "9001", "poll_interval_seconds": "30", "local_no_login": "true"})
+
+    assert (updated.port, updated.poll_interval_seconds, updated.local_no_login) == (8866, 30, True)
+    view = view_settings(updated)
+    assert view.values["port"] == 9001 and view.pending == ("port",)
+    assert "local_no_login = true" in (tmp_path / "config.toml").read_text(encoding="utf-8")
+
+
+def test_save_settings_skips_overridden_keys_and_rejects_bad_input_without_writing(tmp_path):
+    from todo_manager.config import save_settings, view_settings
+
+    settings = load_settings(cli={"data_dir": tmp_path, "port": 9000}, env={})
+    before = settings.config_path.read_text(encoding="utf-8")
+
+    save_settings(settings, {"port": "9500"})
+    with pytest.raises(ConfigError, match="poll_interval_seconds"):
+        save_settings(settings, {"poll_interval_seconds": "0"})
+
+    assert settings.config_path.read_text(encoding="utf-8") == before
+    assert "port" in view_settings(settings).overridden

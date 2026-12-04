@@ -27,6 +27,11 @@
   <label for="poll_interval_seconds">poll_interval_seconds</label>
   <input id="poll_interval_seconds" name="poll_interval_seconds" type="number" min="1" value="{{ values.poll_interval_seconds }}" required {{ 'disabled' if 'poll_interval_seconds' in overridden }}>
   {% if 'poll_interval_seconds' in overridden %}<span class="meta">Overridden by {{ 'command-line flag' if settings.sources.poll_interval_seconds == 'cli' else 'environment variable' }}.</span>{% endif %}
+  <label for="local_no_login">local_no_login</label>
+  <input type="hidden" name="local_no_login" value="false" {{ 'disabled' if 'local_no_login' in overridden }}>
+  <input id="local_no_login" name="local_no_login" type="checkbox" value="true" {{ 'checked' if values.local_no_login in (true, 'true') }} {{ 'disabled' if 'local_no_login' in overridden }}>
+  <span class="meta">Let requests from this machine (not through a reverse proxy) use the web UI without signing in. Remote devices still need the Owner Token. Agents on /mcp always need an Agent Token.</span>
+  {% if 'local_no_login' in overridden %}<span class="meta">Overridden by {{ 'command-line flag' if settings.sources.local_no_login == 'cli' else 'environment variable' }}.</span>{% endif %}
   <div class="actions"><button type="submit">Save</button></div>
 </form>
 <table class="kv">

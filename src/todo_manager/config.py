@@ -3,7 +3,7 @@ import os
 import re
 import tomllib
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 ENV_PREFIX = "TODO_MANAGER_"
@@ -105,6 +105,71 @@ def save_file_values(config_path: Path, values: Mapping[str, object]) -> None:
         config_path.write_text(text, encoding="utf-8")
     except OSError as error:
         raise ConfigError(f"Cannot write {config_path}: {error}") from error
+
+
+EDITABLE = ("host", "port", "public_url", "poll_interval_seconds", "local_no_login")
+RESTART_KEYS = ("host", "port")
+
+
+@dataclass(frozen=True)
+class SettingsView:
+    """What the config page shows: `values` for the form, `overridden` keys that a flag or environment
+    variable fixes, and `pending` keys whose saved value differs from the running one until a restart."""
+
+    values: dict[str, object]
+    overridden: frozenset[str]
+    pending: tuple[str, ...] = ()
+    error: str | None = None
+
+
+def _overridden(settings: Settings) -> frozenset[str]:
+    return frozenset(key for key in EDITABLE if settings.sources.get(key) in ("cli", "env"))
+
+
+def view_settings(settings: Settings) -> SettingsView:
+    """The running values, overlaid with what the config file now says for keys nothing overrides."""
+    overridden = _overridden(settings)
+    values = {key: getattr(settings, key) for key in EDITABLE}
+    error = None
+    try:
+        file_values = read_file_values(settings.config_path)
+    except ConfigError as problem:
+        file_values, error = {}, str(problem)
+    for key in EDITABLE:
+        if key not in overridden and key in file_values:
+            values[key] = (file_values[key] or None) if key == "public_url" else file_values[key]
+    pending = () if error else tuple(
+        key for key in RESTART_KEYS if key not in overridden and values[key] != getattr(settings, key)
+    )
+    return SettingsView(values, overridden, pending, error)
+
+
+def rejected_view(settings: Settings, submitted: Mapping[str, str], error: str) -> SettingsView:
+    """Show the running values with the rejected input put back in the form."""
+    overridden = _overridden(settings)
+    values = {key: getattr(settings, key) for key in EDITABLE}
+    values.update({key: raw for key, raw in submitted.items() if key not in overridden})
+    return SettingsView(values, overridden, (), error)
+
+
+def save_settings(settings: Settings, submitted: Mapping[str, str]) -> Settings:
+    """Validate the submitted text values, write them to the config file and return the settings with the
+    changes that apply without a restart. Keys that are overridden or not submitted are left alone."""
+    overridden = _overridden(settings)
+    updates: dict[str, object] = {}
+    for key, raw in submitted.items():
+        if key in overridden:
+            continue
+        raw = raw.strip()
+        if key == "public_url":
+            updates[key] = raw or None
+        elif not raw:
+            raise ConfigError(f"Invalid value for {key}: it is required")
+        else:
+            updates[key] = parse_text_value(key, raw)
+    check_ranges(updates)
+    save_file_values(settings.config_path, updates)
+    return replace(settings, **{key: value for key, value in updates.items() if key not in RESTART_KEYS})
 
 
 def load_settings(

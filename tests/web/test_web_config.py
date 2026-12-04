@@ -102,3 +102,28 @@ def test_saving_requires_csrf(signed_in):
     response = signed_in.post("/config", data={"host": "0.0.0.0", "port": "8866", "poll_interval_seconds": "15"})
 
     assert response.status_code == 403
+
+
+def test_local_no_login_is_saved_and_applies_without_restart(web, owner):
+    page = owner.get("/config").text
+    assert 'name="local_no_login"' in page and "Remote devices still need the Owner Token" in page
+
+    owner.post(
+        "/config", host="0.0.0.0", port="8866", public_url="", poll_interval_seconds="15", local_no_login="true",
+    )
+
+    assert "local_no_login = true" in _file(web)
+    assert web.app.state.settings.local_no_login is True
+    assert 'id="pending-restart"' not in owner.get("/config").text
+    assert "checked" in owner.get("/config").text
+
+
+def test_overridden_local_no_login_is_disabled_and_ignored(web, owner):
+    object.__setattr__(web.app.state.settings, "sources", {"local_no_login": "cli"})
+
+    owner.post(
+        "/config", host="0.0.0.0", port="8866", public_url="", poll_interval_seconds="15", local_no_login="true",
+    )
+
+    assert "local_no_login = true" not in _file(web)
+    assert "Overridden by command-line flag" in owner.get("/config").text
