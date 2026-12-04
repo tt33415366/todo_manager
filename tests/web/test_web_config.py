@@ -107,7 +107,7 @@ def test_saving_requires_csrf(signed_in):
 
 def test_local_no_login_is_saved_and_applies_without_restart(web, owner):
     page = owner.get("/config").text
-    assert 'name="local_no_login"' in page and "Remote devices still need the Owner Token" in page
+    assert 'name="local_no_login"' in page and "still need the Owner Token" in page
 
     owner.post(
         "/config", host="0.0.0.0", port="8866", public_url="", poll_interval_seconds="15", local_no_login="true",

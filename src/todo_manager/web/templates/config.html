@@ -29,12 +29,32 @@
   <input id="poll_interval_seconds" name="poll_interval_seconds" type="number" min="1" value="{{ values.poll_interval_seconds }}" required {{ 'disabled' if 'poll_interval_seconds' in overridden }}>
   {% if 'poll_interval_seconds' in overridden %}<span class="meta">Overridden by {{ 'command-line flag' if settings.sources.poll_interval_seconds == 'cli' else 'environment variable' }}.</span>{% endif %}
   {% if 'poll_interval_seconds' in pending %}<span class="meta">Running: {{ settings.poll_interval_seconds }}</span>{% endif %}
-  <label for="local_no_login">local_no_login</label>
   <input type="hidden" name="local_no_login" value="false" {{ 'disabled' if 'local_no_login' in overridden }}>
-  <input id="local_no_login" name="local_no_login" type="checkbox" value="true" {{ 'checked' if values.local_no_login in (true, 'true') }} {{ 'disabled' if 'local_no_login' in overridden }}>
-  <span class="meta">Let requests from this machine (not through a reverse proxy) use the web UI without signing in. Remote devices still need the Owner Token. Agents on /mcp always need an Agent Token.</span>
-  {% if 'local_no_login' in pending %}<span class="meta">Running: {{ 'on' if settings.local_no_login else 'off' }}</span>{% endif %}
-  {% if 'local_no_login' in overridden %}<span class="meta">Overridden by {{ 'command-line flag' if settings.sources.local_no_login == 'cli' else 'environment variable' }}.</span>{% endif %}
+  <div class="switch-card{{ ' is-locked' if 'local_no_login' in overridden }}">
+    <label class="switch-head" for="local_no_login">
+      <span class="switch-title">
+        <span class="switch-key">local_no_login</span>
+        <span class="switch-name">Skip sign-in on this machine</span>
+      </span>
+      <span class="switch-ctl">
+        <input id="local_no_login" class="switch-input" name="local_no_login" type="checkbox" role="switch" value="true" {{ 'checked' if values.local_no_login in (true, 'true') }} {{ 'disabled' if 'local_no_login' in overridden }}>
+        <span class="switch-track" aria-hidden="true"></span>
+        <span class="switch-state" aria-hidden="true"></span>
+      </span>
+    </label>
+    <ul class="scope">
+      <li class="scope-local"><b>This machine</b><span>opens the web UI without signing in (not through a reverse proxy)</span></li>
+      <li class="scope-fixed"><b>Remote devices</b><span>still need the Owner Token</span></li>
+      <li class="scope-fixed"><b>Agents on /mcp</b><span>always need an Agent Token</span></li>
+    </ul>
+    <p class="switch-warn">Anyone using this machine can open the web UI.</p>
+    {% if 'local_no_login' in pending or 'local_no_login' in overridden %}
+    <div class="switch-pills">
+      {% if 'local_no_login' in overridden %}<span class="pill">Overridden by {{ 'command-line flag' if settings.sources.local_no_login == 'cli' else 'environment variable' }}</span>{% endif %}
+      {% if 'local_no_login' in pending %}<span class="pill">Running: {{ 'on' if settings.local_no_login else 'off' }}</span>{% endif %}
+    </div>
+    {% endif %}
+  </div>
   <div class="actions"><button type="submit">Save</button></div>
 </form>
 <table class="kv">
