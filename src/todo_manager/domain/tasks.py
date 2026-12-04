@@ -1,5 +1,6 @@
 # Service functions validate before mutating, so a rejected call leaves the session unchanged.
 from collections.abc import Sequence
+from dataclasses import dataclass
 from datetime import date
 
 from sqlalchemy.orm import Session
@@ -12,6 +13,17 @@ from .lists import TaskDraft, build_task, get_list, require_open
 from .models import Task, TaskStatus, utcnow
 
 UNFINISHED = (TaskStatus.OPEN, TaskStatus.IN_PROGRESS)
+FINISHED = (TaskStatus.DONE, TaskStatus.DEFERRED)
+
+
+@dataclass(frozen=True)
+class TaskResult:
+    """Outcome of a Task operation. `claimed_by` is the other Actor who had the Task in progress before the
+    change; `list_finished` says every Task in the Task's List is now Done or Deferred."""
+
+    task: Task
+    claimed_by: str | None = None
+    list_finished: bool = False
 
 
 def get_task(session: Session, task_id: int) -> Task:
@@ -21,10 +33,18 @@ def get_task(session: Session, task_id: int) -> Task:
     return task
 
 
-def claim_notice(task: Task, actor: Actor) -> str | None:
+def _claimed_by(task: Task, actor: Actor) -> str | None:
     if task.status == TaskStatus.IN_PROGRESS and task.assignee and task.assignee != actor.label:
-        return f"Task {task.id} is currently being worked on by {task.assignee}"
+        return task.assignee
     return None
+
+
+def _list_finished(lst) -> bool:
+    return all(sibling.status in FINISHED for sibling in lst.tasks)
+
+
+def _result(task: Task, claimed_by: str | None) -> TaskResult:
+    return TaskResult(task, claimed_by, _list_finished(task.parent_list))
 
 
 def _renumber(tasks: Sequence[Task]) -> None:
@@ -78,8 +98,9 @@ def update_task(
     brief: str = UNSET,
     deadline: date | None = UNSET,
     retrospective: str = UNSET,
-) -> Task:
+) -> TaskResult:
     task = get_task(session, task_id)
+    claimed = _claimed_by(task, actor)
     changed = []
     if title is not UNSET:
         task.title = require_text(title, "title")
@@ -96,22 +117,24 @@ def update_task(
     if changed:
         _log(session, actor, "task.updated", task, ", ".join(changed))
     session.flush()
-    return task
+    return _result(task, claimed)
 
 
-def start_task(session: Session, actor: Actor, task_id: int) -> Task:
+def start_task(session: Session, actor: Actor, task_id: int) -> TaskResult:
     task = get_task(session, task_id)
+    claimed = _claimed_by(task, actor)
     require_open(task.parent_list)
     _require_unfinished(task)
     task.status = TaskStatus.IN_PROGRESS
     task.assignee = actor.label
     _log(session, actor, "task.started", task)
     session.flush()
-    return task
+    return _result(task, claimed)
 
 
-def complete_task(session: Session, actor: Actor, task_id: int, retrospective: str = "") -> Task:
+def complete_task(session: Session, actor: Actor, task_id: int, retrospective: str = "") -> TaskResult:
     task = get_task(session, task_id)
+    claimed = _claimed_by(task, actor)
     require_open(task.parent_list)
     _require_unfinished(task)
     if retrospective.strip():
@@ -121,23 +144,25 @@ def complete_task(session: Session, actor: Actor, task_id: int, retrospective: s
     task.completed_by = actor.label
     _log(session, actor, "task.completed", task)
     session.flush()
-    return task
+    return _result(task, claimed)
 
 
-def defer_task(session: Session, actor: Actor, task_id: int, reason: str) -> Task:
+def defer_task(session: Session, actor: Actor, task_id: int, reason: str) -> TaskResult:
     reason = require_text(reason, "reason")
     task = get_task(session, task_id)
+    claimed = _claimed_by(task, actor)
     require_open(task.parent_list)
     _require_unfinished(task)
     task.status = TaskStatus.DEFERRED
     task.defer_reason = reason
     _log(session, actor, "task.deferred", task, reason)
     session.flush()
-    return task
+    return _result(task, claimed)
 
 
-def reopen_task(session: Session, actor: Actor, task_id: int) -> Task:
+def reopen_task(session: Session, actor: Actor, task_id: int) -> TaskResult:
     task = get_task(session, task_id)
+    claimed = _claimed_by(task, actor)
     require_open(task.parent_list)
     if task.status in UNFINISHED:
         raise RuleViolation(f"Task {task.id} is already {task.status}")
@@ -148,7 +173,7 @@ def reopen_task(session: Session, actor: Actor, task_id: int) -> Task:
     task.completed_by = None
     _log(session, actor, "task.reopened", task)
     session.flush()
-    return task
+    return _result(task, claimed)
 
 
 def move_task(
@@ -157,8 +182,9 @@ def move_task(
     task_id: int,
     target_list_id: int,
     position: int | None = None,
-) -> Task:
+) -> TaskResult:
     task = get_task(session, task_id)
+    claimed = _claimed_by(task, actor)
     source = task.parent_list
     target = get_list(session, target_list_id)
     if target.id == source.id:
@@ -182,11 +208,12 @@ def move_task(
            detail=f"moved from {source.title}")
     record(session, actor, "task.moved", project_id=source.project_id, list_id=source.id, task_id=task.id,
            detail=f"moved to {target.title}")
-    return task
+    return _result(task, claimed)
 
 
-def reorder_task(session: Session, actor: Actor, task_id: int, position: int) -> Task:
+def reorder_task(session: Session, actor: Actor, task_id: int, position: int) -> TaskResult:
     task = get_task(session, task_id)
+    claimed = _claimed_by(task, actor)
     lst = task.parent_list
     require_open(lst)
     ordered = _insert([t for t in lst.tasks if t.id != task.id], [task], position)
@@ -194,11 +221,12 @@ def reorder_task(session: Session, actor: Actor, task_id: int, position: int) ->
     session.flush()
     session.expire(lst, ["tasks"])
     _log(session, actor, "task.reordered", task, f"to position {task.position}")
-    return task
+    return _result(task, claimed)
 
 
-def delete_task(session: Session, actor: Actor, task_id: int) -> None:
+def delete_task(session: Session, actor: Actor, task_id: int) -> TaskResult:
     task = get_task(session, task_id)
+    claimed = _claimed_by(task, actor)
     if actor.is_agent and (task.created_by != actor.label or task.status != TaskStatus.OPEN):
         raise PermissionDenied("Agents can only delete open Tasks they created")
     lst = task.parent_list
@@ -209,3 +237,4 @@ def delete_task(session: Session, actor: Actor, task_id: int) -> None:
     _renumber(lst.tasks)
     session.flush()
     session.expire(lst, ["tasks"])
+    return TaskResult(task, claimed, _list_finished(lst))

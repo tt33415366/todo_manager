@@ -38,12 +38,6 @@ def given(**values: Any) -> dict[str, Any]:
     return {key: value for key, value in values.items() if value is not None}
 
 
-def with_notice(result: dict[str, Any], notice: str | None) -> dict[str, Any]:
-    if notice:
-        result["notice"] = notice
-    return result
-
-
 def describe(error: DomainError) -> str:
     details = getattr(error, "details", None)
     return f"{error}\n{json.dumps(details)}" if details else str(error)

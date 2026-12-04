@@ -9,7 +9,6 @@ from todo_manager.domain.models import Activity, ListStatus
 from todo_manager.domain.projects import create_project
 from todo_manager.domain.tasks import (
     add_tasks,
-    claim_notice,
     complete_task,
     defer_task,
     delete_task,
@@ -49,11 +48,22 @@ def test_update_task_fields(session, agent, lst):
 def test_start_task_marks_in_progress_and_notices_other_actors(session, agent, other_agent, lst):
     task = lst.tasks[0]
 
-    start_task(session, agent, task.id)
+    first = start_task(session, agent, task.id)
 
     assert (task.status, task.assignee) == ("in_progress", "agent:claude")
-    assert claim_notice(task, agent) is None
-    assert claim_notice(task, other_agent) == f"Task {task.id} is currently being worked on by agent:claude"
+    assert first.claimed_by is None
+    assert start_task(session, agent, task.id).claimed_by is None
+    assert update_task(session, other_agent, task.id, title="x").claimed_by == "agent:claude"
+    assert complete_task(session, other_agent, task.id).claimed_by == "agent:claude"
+    assert reopen_task(session, agent, task.id).claimed_by is None
+
+
+def test_task_result_reports_when_the_list_is_finished(session, agent, lst):
+    first, second = lst.tasks
+
+    assert complete_task(session, agent, first.id).list_finished is False
+    assert defer_task(session, agent, second.id, "later").list_finished is True
+    assert reopen_task(session, agent, second.id).list_finished is False
 
 
 def test_complete_and_reopen_task_keeps_retrospective(session, agent, lst):

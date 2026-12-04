@@ -26,25 +26,25 @@ def _done(session: Session, list_id: int):
 
 @mutating.post("/tasks/{task_id}/start")
 def start(task_id: int, session: Session = Depends(get_session)):
-    task = start_task(session, HUMAN, task_id)
+    task = start_task(session, HUMAN, task_id).task
     return _done(session, task.list_id)
 
 
 @mutating.post("/tasks/{task_id}/complete")
 def complete(task_id: int, retrospective: str = Form(""), session: Session = Depends(get_session)):
-    task = complete_task(session, HUMAN, task_id, retrospective)
+    task = complete_task(session, HUMAN, task_id, retrospective).task
     return _done(session, task.list_id)
 
 
 @mutating.post("/tasks/{task_id}/reopen")
 def reopen(task_id: int, session: Session = Depends(get_session)):
-    task = reopen_task(session, HUMAN, task_id)
+    task = reopen_task(session, HUMAN, task_id).task
     return _done(session, task.list_id)
 
 
 @mutating.post("/tasks/{task_id}/defer")
 def defer(task_id: int, reason: str = Form(""), session: Session = Depends(get_session)):
-    task = defer_task(session, HUMAN, task_id, reason)
+    task = defer_task(session, HUMAN, task_id, reason).task
     return _done(session, task.list_id)
 
 
@@ -72,13 +72,15 @@ def edit(
     session: Session = Depends(get_session),
 ):
     due = form_date(deadline)
-    task = update_task(session, HUMAN, task_id, title=title, brief=brief, deadline=due, retrospective=retrospective)
+    task = update_task(
+        session, HUMAN, task_id, title=title, brief=brief, deadline=due, retrospective=retrospective
+    ).task
     return _done(session, task.list_id)
 
 
 @mutating.post("/tasks/{task_id}/move")
 def move(task_id: int, target_list_id: int = Form(...), session: Session = Depends(get_session)):
-    task = move_task(session, HUMAN, task_id, target_list_id)
+    task = move_task(session, HUMAN, task_id, target_list_id).task
     return _done(session, task.list_id)
 
 
