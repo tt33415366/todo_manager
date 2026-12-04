@@ -7,7 +7,7 @@
     <h1>History</h1>
   </div>
 </header>
-<form method="get" action="/history" class="filters">
+<form method="get" action="/history" class="filters" onchange="this.requestSubmit()">
   <select name="project_id">
     <option value="">All Projects</option>
     {% for project in projects %}
@@ -16,7 +16,7 @@
   </select>
   <input type="hidden" name="abandoned" value="0">
   <label><input type="checkbox" name="abandoned" value="1" {{ 'checked' if abandoned }}> Show abandoned</label>
-  <button type="submit">Filter</button>
+  <noscript><button type="submit">Filter</button></noscript>
 </form>
 
 {% if not days %}
