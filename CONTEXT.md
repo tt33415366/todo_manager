@@ -96,3 +96,18 @@ _Avoid_: Due time, ETA
 
 **Overdue**:
 A List or Task whose Deadline has passed while it is not yet Done.
+
+**Schedule**:
+The Human's planning view, made of the Backlog and a Calendar over the same date range. Only Lists are scheduled, never Tasks.
+
+**Planned day**:
+The single day on which the Human intends to work on a List, set by placing it on the Calendar; a List has at most one. Independent of the Deadline, which it never changes. Kept when the List stops being Open, so a Reopen restores it.
+_Avoid_: Scheduled date, due day
+
+**Missed**:
+An Open List whose Planned day has passed. It stays on that day and also returns to the Backlog as unplanned; nothing moves it automatically.
+_Avoid_: Slipped, late (Overdue concerns the Deadline)
+
+**Backlog**:
+The Open Lists available to place on the Calendar, ordered by Deadline; Lists without a Deadline come last, and Overdue Lists are always included.
+_Avoid_: Queue, inbox (Inbox is a Project)

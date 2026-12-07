@@ -314,6 +314,127 @@ pre {
   .card { animation: none; transition: none; }
   .bar span { transition: none; }
   button, .button { transition: none; }
+  #schedule.rejected { animation: none; }
+  a.day, .bl { transition: none; }
+  a.day:hover, a.day:focus-visible, a.day.today:hover, .bl:hover, .bl:active, a.day.drop { transform: none; }
+}
+
+/* ---------- Schedule ---------- */
+#schedule.rejected { animation: shake .45s ease; }
+.sched-nav { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.seg { display: inline-flex; padding: 3px; background: var(--surface); border: 1px solid var(--rule); border-radius: 999px; box-shadow: var(--shadow); }
+.seg a {
+  padding: .35rem 1rem; border-radius: 999px; text-decoration: none; color: var(--ink-soft);
+  font-family: var(--mono); font-size: .72rem; letter-spacing: .12em; text-transform: uppercase;
+  transition: background .2s, color .2s;
+}
+.seg a:hover { background: var(--tint); color: var(--ink); }
+.seg a.on { background: var(--ink); color: #fff; box-shadow: 0 8px 18px -10px rgba(23, 48, 43, .7); }
+.sched-nav a.button { padding: .4rem .95rem; }
+
+/* Calendar: day cells are cards like the Overview's, on a frosted panel */
+.calendar {
+  margin: 0 0 2.4rem; padding: 1.1rem 1.3rem 1.3rem;
+  background: rgba(255, 255, 255, .6); backdrop-filter: blur(14px);
+  border: 1px solid var(--rule); border-radius: 20px; box-shadow: var(--shadow);
+}
+.calendar > h2 { margin: 0 0 1rem; }
+.cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .9rem; }
+.dow {
+  padding: 0 .3rem; font-family: var(--mono); font-size: .68rem; letter-spacing: .18em;
+  text-transform: uppercase; color: var(--muted);
+}
+a.day {
+  position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; gap: .6rem;
+  min-height: 9rem; padding: 1.05rem 1.15rem .95rem;
+  background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius); box-shadow: var(--shadow);
+  color: var(--ink); text-decoration: none;
+  transition: transform .3s cubic-bezier(.2, .8, .2, 1), box-shadow .3s, border-color .3s, background-color .2s;
+}
+a.day::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 3px; background: transparent; }
+a.day.has::before { background: linear-gradient(90deg, var(--accent), #7cc4b2); }
+a.day.miss::before { background: linear-gradient(90deg, var(--amber), #e6c06a); }
+a.day.today::before { background: linear-gradient(90deg, var(--coral), #f0a27f); }
+a.day:hover, a.day:focus-visible { transform: translateY(-4px); box-shadow: var(--shadow-hi); border-color: #bfd9cf; color: var(--ink); }
+.cal.month a.day { min-height: 6rem; padding: .75rem .85rem .7rem; gap: .3rem; }
+.num { display: flex; align-items: baseline; gap: .5rem; font-family: var(--serif); font-size: 2.7rem; font-weight: 600; line-height: 1; letter-spacing: -.01em; }
+.cal.month .num { font-size: 1.75rem; }
+.num small { font-family: var(--mono); font-size: .62rem; font-weight: 500; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.num .wd { display: none; }
+.tally { display: flex; align-items: flex-end; justify-content: space-between; gap: .5rem; min-height: 1.7rem; }
+.count { display: inline-flex; align-items: baseline; gap: .4rem; color: var(--accent-deep); }
+.count b { font-family: var(--serif); font-size: 2.1rem; font-weight: 600; line-height: .9; }
+.count i { font-style: normal; font-family: var(--mono); font-size: .66rem; letter-spacing: .14em; text-transform: uppercase; }
+.cal.month .count b { font-size: 1.35rem; }
+a.day.miss .count { color: #8a5f0c; }
+.done-count { margin-left: auto; font-family: var(--mono); font-size: .7rem; color: var(--muted); }
+.done-count i { font-style: normal; }
+a.day.today { border-color: #f2cdb9; }
+a.day.today .num { color: var(--coral); }
+a.day.other { opacity: .5; }
+a.day.past:not(.today):not(.has) .num { color: var(--muted); }
+
+/* Backlog: the Overview's project sections and cards, draggable */
+.backlog { margin-top: .2rem; }
+.backlog > .kicker { margin-bottom: 1.3rem; }
+.backlog .cards { list-style: none; margin: 0; padding: 0; }
+.backlog .project > h2.late { color: var(--warn); }
+.bl { cursor: grab; animation: none; }
+.bl:active { cursor: grabbing; }
+.bl .meta { margin: .25rem 0 0; }
+.mark {
+  display: inline-block; margin-top: .6rem; padding: .08rem .55rem; border-radius: 99px;
+  font-family: var(--mono); font-size: .66rem; letter-spacing: .08em; text-transform: uppercase;
+  background: var(--tint); color: var(--accent-deep);
+}
+.mark.missed { background: #fbf0d6; color: #8a5f0c; }
+.plan-alt { margin-top: .6rem; font-family: var(--mono); font-size: .7rem; letter-spacing: .08em; }
+.plan-alt summary {
+  display: inline-block; cursor: pointer; color: var(--muted); list-style: none;
+  padding: .05rem .1rem; border-bottom: 1px dashed #b9ccc4;
+}
+.plan-alt summary::-webkit-details-marker { display: none; }
+.plan-alt summary:hover, .plan-alt[open] summary { color: var(--accent-deep); border-bottom-color: var(--accent); }
+.plan-alt form { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin-top: .55rem; cursor: auto; }
+.plan-alt input[type="date"] { padding: .3rem .55rem; font-size: .8rem; border-radius: 8px; }
+.plan-alt button { padding: .3rem .8rem; font-size: .72rem; }
+
+body.dragging .bl { opacity: .55; }
+body.dragging .bl:active { opacity: 1; }
+body.dragging a.day { outline: 1.5px dashed rgba(47, 143, 123, .45); outline-offset: -4px; }
+a.day.drop {
+  transform: scale(1.03); background-color: var(--tint); border-color: var(--accent);
+  outline: 2px dashed var(--accent); outline-offset: -4px;
+  box-shadow: 0 0 0 5px rgba(47, 143, 123, .16), var(--shadow-hi);
+}
+body.dragging a.day:hover:not(.drop) { transform: none; }
+body.dragging a.day > * { pointer-events: none; }
+
+.peek {
+  position: absolute; z-index: 20; max-width: 260px; padding: .6rem .8rem; pointer-events: none;
+  background: var(--ink); color: #eaf6f1; border-radius: var(--radius);
+  font-family: var(--mono); font-size: .78rem; line-height: 1.45;
+  box-shadow: 0 14px 30px -12px rgba(23, 48, 43, .55);
+}
+.peek ul { list-style: none; margin: 0; padding: 0; }
+.peek li { padding: .1rem 0 .1rem .9rem; position: relative; overflow-wrap: anywhere; }
+.peek li::before { content: ""; position: absolute; left: 0; top: .6em; width: .4rem; height: .4rem; border-radius: 50%; background: #7cc4b2; }
+.peek li.done { text-decoration: line-through; color: #9fb7ae; }
+.peek li.done::before { background: #6d8179; }
+.peek li.more { font-style: italic; color: #9fb7ae; }
+.peek li.more::before { display: none; }
+
+@keyframes shake {
+  20%, 60% { transform: translateX(-6px); }
+  40%, 80% { transform: translateX(6px); }
+}
+
+/* The week strip stays pinned while the Backlog scrolls, so cards can be dragged up to it */
+@media (min-width: 641px) {
+  .calendar:has(.cal.week) { position: sticky; top: .8rem; z-index: 6; background: rgba(249, 252, 250, .95); }
+  .calendar:has(.cal.week) > h2 { font-size: 1.5rem; margin-bottom: .6rem; }
+  .cal.week a.day { min-height: 7.2rem; padding-top: .9rem; }
+  .cal.week .num { font-size: 2.2rem; }
 }
 
 /* ---------- Adaptive ---------- */
@@ -327,6 +448,20 @@ pre {
   .sidebar-end { margin: 0 0 0 auto; padding: 0; border: 0; flex-direction: row; align-items: center; }
   .sidebar a.rare, .sidebar button.link { width: auto; }
   main { padding: 1.8rem 1.2rem 3rem; }
+  .cal { gap: .6rem; }
+  .cal.month a.day { min-height: 4.4rem; }
+  .cal.week .num { font-size: 1.9rem; }
+  .cal.month .num { font-size: 1.35rem; }
+}
+@media (max-width: 640px) {
+  .calendar { padding: .8rem; }
+  .cal.month { gap: 4px; }
+  .cal.month a.day { min-height: 3.6rem; padding: .4rem .35rem; }
+  .cal.month .done-count, .cal.month .count i, .cal.month .num small { display: none; }
+  .cal.week { grid-template-columns: minmax(0, 1fr); gap: .6rem; }
+  .cal.week .dow { display: none; }
+  .cal.week a.day { min-height: 0; flex-direction: row; align-items: center; padding: .8rem 1rem; }
+  .cal.week .num .wd { display: inline; }
 }
 @media (min-width: 1700px) {
   :root { --sidebar: 280px; }

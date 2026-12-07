@@ -1,6 +1,7 @@
 from pathlib import Path
 
-from sqlalchemy import Engine, create_engine, event, select
+from sqlalchemy import Engine, create_engine, event, inspect, select, text
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from .models import Base, Project
@@ -26,6 +27,23 @@ def make_engine(url: str) -> Engine:
 
 def init_db(engine: Engine) -> None:
     Base.metadata.create_all(engine)
+    _add_missing_columns(engine)
     with Session(engine) as session, session.begin():
         if session.scalar(select(Project).where(Project.is_inbox)) is None:
             session.add(Project(name=INBOX_NAME, is_inbox=True))
+
+
+# Columns added after the first release, as (table, column, SQL type). `create_all` never alters existing tables.
+_ADDED_COLUMNS = (("lists", "planned_day", "DATE"),)
+
+
+def _add_missing_columns(engine: Engine) -> None:
+    for table, column, sql_type in _ADDED_COLUMNS:
+        if column in [c["name"] for c in inspect(engine).get_columns(table)]:
+            continue
+        try:
+            with engine.begin() as connection:
+                connection.execute(text(f"ALTER TABLE {table} ADD COLUMN {column} {sql_type}"))
+        except OperationalError as exc:
+            if "duplicate column" not in str(exc).lower():  # another process added it first
+                raise

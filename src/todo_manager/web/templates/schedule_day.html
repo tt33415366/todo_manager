@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}{{ day.isoformat() }} · Schedule · ToDo Manager{% endblock %}
+{% block content %}
+<header class="pagehead">
+  <div>
+    <p class="kicker">Planned day</p>
+    <h1>{{ day.strftime('%A, %d %B %Y') }}</h1>
+  </div>
+  <div class="actions">
+    <a class="button secondary" href="/schedule/day/{{ (day - timedelta(days=1)).isoformat() }}">‹</a>
+    <a class="button secondary" href="/schedule/day/{{ (day + timedelta(days=1)).isoformat() }}">›</a>
+    <a class="button secondary" href="/schedule?view=week&date={{ day.isoformat() }}">Back to Schedule</a>
+  </div>
+</header>
+{% if not groups %}<p class="empty">Nothing planned for this day.</p>{% endif %}
+{% for group in groups %}
+<section class="project">
+  <h2>{{ group[0].project.name }}</h2>
+  <div class="cards">
+    {% for lst in group %}
+    {% set p = progress(lst) %}
+    {% set late = is_overdue(lst.deadline, lst.status, today) %}
+    <article class="card{{ ' late' if late }}">
+      <h3><a href="/lists/{{ lst.id }}">{{ lst.title }}</a></h3>
+      <p class="meta"><span class="badge {{ lst.status }}">{{ lst.status }}</span>
+        {% if p %}{{ p.done }}/{{ p.counted }}{% else %}No Tasks{% endif %}</p>
+      {% if lst.deadline %}
+      <p class="meta {{ 'overdue' if late }}">Due {{ lst.deadline.isoformat() }}{% if late %} · Overdue{% endif %}
+        {% if lst.deadline < day %} · Planned after Deadline{% endif %}</p>
+      {% endif %}
+      {% if lst.status == 'open' %}
+      <form method="post" action="/schedule/plan" class="actions">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="list_id" value="{{ lst.id }}">
+        <input type="hidden" name="next" value="/schedule/day/{{ day.isoformat() }}">
+        <input type="date" name="day" value="{{ day.isoformat() }}" required aria-label="Move to date">
+        <button type="submit" class="secondary">Move</button>
+      </form>
+      <form method="post" action="/schedule/plan" class="actions">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="list_id" value="{{ lst.id }}">
+        <input type="hidden" name="day" value="">
+        <input type="hidden" name="next" value="/schedule/day/{{ day.isoformat() }}">
+        <button type="submit" class="danger">Unplan</button>
+      </form>
+      {% endif %}
+    </article>
+    {% endfor %}
+  </div>
+</section>
+{% endfor %}
+{% endblock %}

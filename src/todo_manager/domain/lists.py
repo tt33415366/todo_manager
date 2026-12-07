@@ -209,3 +209,21 @@ def reopen_list(session: Session, actor: Actor, list_id: int) -> List:
     record(session, actor, "list.reopened", project_id=lst.project_id, list_id=lst.id)
     session.flush()
     return lst
+
+
+def plan_list(session: Session, actor: Actor, list_id: int, day: date | None) -> List:
+    """Set (or with `day=None` clear) the Planned day of an Open List. Never touches the Deadline."""
+    lst = get_list(session, list_id)
+    require_open(lst)
+    old = lst.planned_day
+    if old == day:
+        return lst
+    lst.planned_day = day
+    if day is None:
+        action, detail = "list.unplanned", f"unplanned (was {old.isoformat()})"
+    else:
+        action = "list.planned"
+        detail = f"planned for {day.isoformat()}" + (f" (was {old.isoformat()})" if old else "")
+    record(session, actor, action, project_id=lst.project_id, list_id=lst.id, detail=detail)
+    session.flush()
+    return lst

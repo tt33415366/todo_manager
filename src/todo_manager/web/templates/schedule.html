@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Schedule · ToDo Manager{% endblock %}
+{% block content %}
+<header class="pagehead">
+  <div>
+    <p class="kicker">Plan</p>
+    <h1>Schedule</h1>
+  </div>
+  <nav class="sched-nav" aria-label="Schedule range">
+    <span class="seg">
+      <a href="/schedule?view=week&date={{ window.anchor.isoformat() }}" class="{{ 'on' if window.view == 'week' }}">Week</a>
+      <a href="/schedule?view=month&date={{ window.anchor.isoformat() }}" class="{{ 'on' if window.view == 'month' }}">Month</a>
+    </span>
+    <a class="button secondary" href="/schedule?view={{ window.view }}&date={{ window.prev.isoformat() }}" aria-label="Previous">‹</a>
+    <a class="button secondary" href="/schedule?view={{ window.view }}">Today</a>
+    <a class="button secondary" href="/schedule?view={{ window.view }}&date={{ window.next.isoformat() }}" aria-label="Next">›</a>
+  </nav>
+</header>
+<div id="schedule" data-csrf="{{ csrf }}" data-view="{{ window.view }}" data-date="{{ window.anchor.isoformat() }}"
+     hx-get="/fragments/schedule?view={{ window.view }}&amp;date={{ window.anchor.isoformat() }}"
+     hx-trigger="every {{ poll_seconds }}s [!document.body.classList.contains('dragging') &amp;&amp; !document.querySelector('#schedule details[open]') &amp;&amp; !(document.activeElement &amp;&amp; document.activeElement.closest('#schedule form'))]" hx-swap="innerHTML">
+  {% include "_schedule.html" %}
+</div>
+<div id="peek" class="peek" role="tooltip" hidden></div>
+<script src="/static/schedule.js" defer></script>
+{% endblock %}

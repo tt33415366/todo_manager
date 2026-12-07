@@ -49,6 +49,7 @@ class List(Base):
     status: Mapped[str] = mapped_column(String(20), default=ListStatus.OPEN)
     abandon_reason: Mapped[str] = mapped_column(Text, default="")
     deadline: Mapped[date | None]
+    planned_day: Mapped[date | None]
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
     created_by: Mapped[str] = mapped_column(String(200))
     closed_at: Mapped[datetime | None]

@@ -1,3 +1,4 @@
+from datetime import timedelta
 from pathlib import Path
 
 from fastapi import Request
@@ -8,6 +9,7 @@ from starlette.templating import Jinja2Templates
 
 from ..domain.lists import progress
 from ..domain.queries import is_overdue, to_local
+from ..domain.schedule import is_missed
 from .session import COOKIE, csrf_token
 
 WEB_DIR = Path(__file__).parent
@@ -31,7 +33,7 @@ def make_templates() -> Jinja2Templates:
     templates = Jinja2Templates(directory=WEB_DIR / "templates")
     templates.env.filters["markdown"] = render_markdown
     templates.env.filters["localtime"] = localtime
-    templates.env.globals.update(progress=progress, is_overdue=is_overdue)
+    templates.env.globals.update(progress=progress, is_overdue=is_overdue, is_missed=is_missed, timedelta=timedelta)
     return templates
 
 

@@ -1,0 +1,78 @@
+{% set s = window.start %}{% set e = window.end %}
+<section class="project calendar" aria-label="Calendar">
+  <h2>
+    {%- if window.view == 'month' %}{{ s.strftime('%B %Y') }}
+    {%- elif s.month == e.month %}{{ s.day }} – {{ e.day }} {{ e.strftime('%B %Y') }}
+    {%- elif s.year == e.year %}{{ s.day }} {{ s.strftime('%b') }} – {{ e.day }} {{ e.strftime('%b %Y') }}
+    {%- else %}{{ s.day }} {{ s.strftime('%b %Y') }} – {{ e.day }} {{ e.strftime('%b %Y') }}{% endif -%}
+  </h2>
+  <div class="cal {{ window.view }}">
+    {% for name in ('Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun') %}<div class="dow">{{ name }}</div>{% endfor %}
+    {% for cell in cells %}
+    <a class="day{{ ' today' if cell.is_today }}{{ ' other' if not cell.in_window }}{{ ' past' if cell.day < today }}{{ ' has' if cell.open_count }}{{ ' miss' if cell.open_count and cell.day < today }}"
+       href="/schedule/day/{{ cell.day.isoformat() }}" data-day="{{ cell.day.isoformat() }}">
+      <span class="num">{{ cell.day.day }}<small class="wd">{{ cell.day.strftime('%a') }}</small>{% if cell.day.day == 1 or loop.first %}<small>{{ cell.day.strftime('%b') }}</small>{% endif %}</span>
+      <span class="tally">
+        {% if cell.open_count %}<span class="count" title="{{ cell.open_count }} open"><b>{{ cell.open_count }}</b><i>{{ 'missed' if cell.day < today else 'open' }}</i></span>{% endif %}
+        {% if cell.done_count %}<span class="done-count" title="{{ cell.done_count }} done">✓ {{ cell.done_count }}<i> done</i></span>{% endif %}
+      </span>
+      {% if cell.lists %}
+      <template class="peek-src">
+        {% for lst in cell.lists[:5] %}<li class="{{ 'done' if lst.status == 'done' }}">{{ lst.title[:28] }}{{ '…' if lst.title|length > 28 }}</li>{% endfor %}
+        {% if cell.lists|length > 5 %}<li class="more">+{{ cell.lists|length - 5 }} more</li>{% endif %}
+      </template>
+      {% endif %}
+    </a>
+    {% endfor %}
+  </div>
+</section>
+
+{% macro card(lst, tone="") %}
+{% set missed = is_missed(lst.planned_day, lst.status, today) %}
+{% set p = progress(lst) %}
+<li class="bl card {{ tone }}" draggable="true" data-list-id="{{ lst.id }}">
+  <h3><a href="/lists/{{ lst.id }}">{{ lst.title }}</a></h3>
+  {% if p %}
+  <div class="bar"><span style="width: {{ (p.done * 100 // p.counted) if p.counted else 100 }}%"></span></div>
+  <p class="meta">{{ lst.project.name }} · {{ p.done }}/{{ p.counted }}</p>
+  {% else %}
+  <p class="meta">{{ lst.project.name }} · No Tasks</p>
+  {% endif %}
+  {% if lst.deadline %}<p class="meta {{ 'overdue' if tone == 'late' }}">Due {{ lst.deadline.isoformat() }}{% if tone == 'late' %} · Overdue{% endif %}</p>{% endif %}
+  {% if missed %}<span class="mark missed">Missed {{ lst.planned_day.isoformat() }}</span>
+  {% elif lst.planned_day %}<span class="mark">Planned {{ lst.planned_day.isoformat() }}</span>{% endif %}
+  <details class="plan-alt">
+    <summary>Plan…</summary>
+    <form method="post" action="/schedule/plan">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="list_id" value="{{ lst.id }}">
+      <input type="hidden" name="next" value="/schedule?view={{ window.view }}&amp;date={{ window.anchor.isoformat() }}">
+      <input type="date" name="day" value="{{ (lst.planned_day or today).isoformat() }}" required aria-label="Planned day">
+      <button type="submit" class="secondary">Plan</button>
+    </form>
+  </details>
+</li>
+{% endmacro %}
+
+<div class="backlog" aria-label="Backlog">
+  <p class="kicker">Backlog · drag a card onto a day</p>
+  {% if backlog.empty %}<p class="empty">Nothing to plan in this range.</p>{% endif %}
+  {% if backlog.overdue %}
+  <section class="project">
+    <h2 class="late">Overdue</h2>
+    <ul class="cards">{% for lst in backlog.overdue %}{{ card(lst, "late") }}{% endfor %}</ul>
+  </section>
+  {% endif %}
+  {% if backlog.dated %}
+  <section class="project">
+    <h2>Due this {{ window.view }}</h2>
+    <ul class="cards">{% for lst in backlog.dated %}{{ card(lst) }}{% endfor %}</ul>
+  </section>
+  {% endif %}
+  {% if backlog.undated %}
+  <section class="project">
+    <h2>No deadline</h2>
+    <ul class="cards">{% for lst in backlog.undated %}{{ card(lst) }}{% endfor %}</ul>
+  </section>
+  {% endif %}
+</div>

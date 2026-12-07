@@ -2,6 +2,8 @@
 
 A task tracker for one Human and any number of AI Agents. Work is organised as Project → List → Task. Each List and Task has a Brief (written before work) and a Retrospective (written after), and every change is recorded as an Activity. The Human uses a web UI signed in with the Owner Token; Agents connect over MCP with their own Agent Tokens. See [CONTEXT.md](CONTEXT.md) for the vocabulary and [docs/spec.md](docs/spec.md) for the full specification.
 
+The **Schedule** page (`/schedule`) offers a Backlog of Open Lists ordered by Deadline and a week/month Calendar. Dragging a List onto a day sets its Planned day, which is separate from the Deadline (see [ADR 0002](docs/adr/0002-planned-day-separate-from-deadline.md)). The Schedule is a web UI feature only and adds no MCP tools.
+
 ## Quick start
 
 ```powershell
@@ -59,6 +61,8 @@ Session cookies get the `Secure` flag only when the request scheme is `https`. `
 ## Backup
 
 Copy `todo.db` from the data directory. The database uses SQLite WAL mode, so stop the server first, or also copy `todo.db-wal` and `todo.db-shm` if they exist. Optionally copy `session_secret`; without it, the Human has to sign in again after a restore.
+
+Databases created before the Schedule existed are upgraded automatically: a `planned_day` column is added to Lists on start.
 
 ## MCP
 
