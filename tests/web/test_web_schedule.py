@@ -1,5 +1,5 @@
 import re
-from datetime import date
+from datetime import date, datetime
 from html import unescape as html_unescape
 
 import pytest
@@ -157,8 +157,8 @@ def test_day_page_groups_by_project_and_lists_done_after_open(web, signed_in, se
     def build(s):
         work = create_project(s, HUMAN, "Work")
         done = create_list(s, HUMAN, "finished one", project_id=work.id)
-        plan_list(s, HUMAN, done.id, date(2026, 12, 9))
         complete_list(s, HUMAN, done.id)
+        done.closed_at = datetime(2026, 12, 9, 12)
         plan_list(s, HUMAN, create_list(s, HUMAN, "open one", project_id=work.id, deadline=date(2026, 12, 8)).id, date(2026, 12, 9))
         plan_list(s, HUMAN, create_list(s, HUMAN, "inbox one").id, date(2026, 12, 9))
         plan_list(s, HUMAN, create_list(s, HUMAN, "other day").id, date(2026, 12, 10))
@@ -172,6 +172,18 @@ def test_day_page_groups_by_project_and_lists_done_after_open(web, signed_in, se
     assert "other day" not in html
     assert "Planned after Deadline" in html
     assert 'action="/schedule/plan"' in html
+
+
+def test_unplanned_done_list_shows_on_its_finished_day_only(web, signed_in, seed):
+    def build(s):
+        done = create_list(s, HUMAN, "shipped")
+        complete_list(s, HUMAN, done.id)
+        done.closed_at = datetime(2026, 12, 9, 12)
+
+    seed(build)
+
+    assert "shipped" in signed_in.get("/schedule/day/2026-12-09").text
+    assert "shipped" not in signed_in.get("/schedule/day/2026-12-10").text
 
 
 def test_day_page_empty_and_invalid(signed_in):

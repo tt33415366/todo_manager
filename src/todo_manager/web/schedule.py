@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 
 from ..domain.queries import today_local
 from ..domain.lists import plan_list
-from ..domain.schedule import MONTH, WEEK, backlog, build_cells, make_window, planned_between
+from ..domain.schedule import MONTH, WEEK, backlog, build_cells, make_window, placed_between
 from .deps import WriteSession, get_session
 from .forms import HUMAN, form_date, see_other
 from .render import render
@@ -38,7 +38,7 @@ def _fragment_context(request: Request, session: Session, view: str, anchor: str
         "window": window,
         "today": today,
         "backlog": backlog(session, window, today),
-        "cells": build_cells(window, planned_between(session, window.grid_start, window.grid_end), today),
+        "cells": build_cells(window, placed_between(session, window.grid_start, window.grid_end, request.app.state.display_tz), today),
     }
 
 
@@ -69,7 +69,7 @@ def day_page(day: str, request: Request, session: Session = Depends(get_session)
         the_day = date.fromisoformat(day)
     except ValueError:
         raise HTTPException(status_code=404, detail="Not Found") from None
-    lists = planned_between(session, the_day, the_day).get(the_day, [])
+    lists = placed_between(session, the_day, the_day, request.app.state.display_tz).get(the_day, [])
     return render(
         request, "schedule_day.html", nav=True, active="schedule", day=the_day, groups=_by_project(lists),
         today=today_local(request.app.state.display_tz),

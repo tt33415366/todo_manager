@@ -1,10 +1,11 @@
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date, datetime, time, timedelta, tzinfo
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from .models import List, ListStatus, Project
+from .queries import local_day
 
 WEEK = "week"
 MONTH = "month"
@@ -90,11 +91,28 @@ def backlog(session: Session, window: Window, today: date) -> Backlog:
     )
 
 
-def planned_between(session: Session, start: date, end: date) -> dict[date, list[List]]:
-    stmt = _visible_lists([ListStatus.OPEN, ListStatus.DONE]).where(List.planned_day.between(start, end))
+def _finished_in(session: Session, start: date, end: date, tz: tzinfo | None):
+    """Done Lists by Finished day; closed_at is naive UTC, so pad the SQL range by a day and filter locally."""
+    pad = timedelta(days=1)
+    lo = datetime.combine(start - pad, time.min)
+    hi = datetime.combine(end + 2 * pad, time.min)
+    stmt = _visible_lists([ListStatus.DONE]).where(List.closed_at >= lo, List.closed_at < hi)
+    for lst in session.scalars(stmt).unique():
+        day = local_day(lst.closed_at, tz)
+        if start <= day <= end:
+            yield day, lst
+
+
+def placed_between(
+    session: Session, start: date, end: date, tz: tzinfo | None = None
+) -> dict[date, list[List]]:
+    """Calendar placement: Open Lists on their Planned day, Done Lists on their Finished day."""
+    stmt = _visible_lists([ListStatus.OPEN]).where(List.planned_day.between(start, end))
     days: dict[date, list[List]] = {}
     for lst in session.scalars(stmt).unique():
         days.setdefault(lst.planned_day, []).append(lst)
+    for day, lst in _finished_in(session, start, end, tz):
+        days.setdefault(day, []).append(lst)
     for lists in days.values():
         lists.sort(key=lambda lst: (lst.status != ListStatus.OPEN, lst.deadline or date.max, lst.id))
     return dict(sorted(days.items()))

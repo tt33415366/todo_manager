@@ -101,8 +101,12 @@ A List or Task whose Deadline has passed while it is not yet Done.
 The Human's planning view, made of the Backlog and a Calendar over the same date range. Only Lists are scheduled, never Tasks.
 
 **Planned day**:
-The single day on which the Human intends to work on a List, set by placing it on the Calendar; a List has at most one. Independent of the Deadline, which it never changes. Kept when the List stops being Open, so a Reopen restores it.
+The single day on which the Human intends to work on a List, set by placing it on the Calendar; a List has at most one. Independent of the Deadline, which it never changes. Kept when the List stops being Open, so a Reopen restores it; while the List is Done it no longer places it on the Calendar (see Finished day).
 _Avoid_: Scheduled date, due day
+
+**Finished day**:
+The local day on which a List became Done. On the Calendar a Done List sits on its Finished day, whether or not it had a Planned day. Only Done Lists have one; Abandoned Lists do not appear on the Calendar.
+_Avoid_: Done date, completion date
 
 **Missed**:
 An Open List whose Planned day has passed. It stays on that day and also returns to the Backlog as unplanned; nothing moves it automatically.
