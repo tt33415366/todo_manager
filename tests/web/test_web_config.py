@@ -67,6 +67,35 @@ def test_clearing_public_url_comments_it_out_again(web, owner):
     assert web.app.state.settings.public_url is None
 
 
+@pytest.mark.parametrize("url", ["https://new.example", ""])
+def test_save_edits_the_active_url_and_preserves_the_example(web, owner, url):
+    path = web.settings.config_path
+    example = '# public_url = "https://example.invalid"'
+    path.write_text(f'{example}\npublic_url = "https://old.example"\n', encoding="utf-8")
+    cli = {"data_dir": web.settings.data_dir}
+    web.app.state.settings = load_settings(cli, env={})
+
+    response = owner.post("/config", host="0.0.0.0", port="8866", public_url=url, poll_interval_seconds="15")
+
+    assert response.status_code == 303
+    assert example in path.read_text(encoding="utf-8").splitlines()
+    assert load_settings(cli, env={}).public_url == web.app.state.settings.public_url == (url or None)
+
+
+def test_invalid_untouched_setting_blocks_save_before_disk_or_live_update(web, owner):
+    path = web.settings.config_path
+    previous = _file(web).replace("local_no_login = false", 'local_no_login = "invalid"')
+    path.write_text(previous, encoding="utf-8")
+
+    response = owner.post(
+        "/config", host="0.0.0.0", port="8866", public_url="https://new.example", poll_interval_seconds="15",
+    )
+
+    assert response.status_code == 422 and "local_no_login" in response.text
+    assert _file(web) == previous
+    assert web.app.state.settings.public_url is None
+
+
 def test_host_and_port_changes_wait_for_restart(web, owner):
     owner.post("/config", host="127.0.0.1", port="9001", public_url="", poll_interval_seconds="15")
 

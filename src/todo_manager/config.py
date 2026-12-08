@@ -1,10 +1,13 @@
-import json
 import os
-import re
+import stat
 import tomllib
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from pathlib import Path
+from tempfile import NamedTemporaryFile
+
+import tomlkit
+from tomlkit.exceptions import TOMLKitError
 
 ENV_PREFIX = "TODO_MANAGER_"
 DEFAULT_DATA_DIR = Path.home() / ".todo-manager"
@@ -62,10 +65,14 @@ def read_file_values(config_path: Path) -> dict[str, object]:
     except tomllib.TOMLDecodeError as error:
         raise ConfigError(f"Invalid TOML in {config_path}: {error}") from error
 
+    _check_file_keys(config_path, file_values)
+    return file_values
+
+
+def _check_file_keys(config_path: Path, file_values: Mapping[str, object]) -> None:
     unknown = sorted(set(file_values) - set(FILE_KEYS))
     if unknown:
         raise ConfigError(f"Unknown keys in {config_path}: {', '.join(unknown)}")
-    return file_values
 
 
 _BOOLEANS = {"true": True, "1": True, "yes": True, "on": True, "false": False, "0": False, "no": False, "off": False}
@@ -91,20 +98,42 @@ def check_ranges(values: Mapping[str, object]) -> None:
             raise ConfigError(f"Invalid value for {key}: {values[key]!r} (must be >= {minimum}" + (f" and <= {maximum})" if maximum else ")"))
 
 
-def save_file_values(config_path: Path, values: Mapping[str, object]) -> None:
-    """Rewrite only the given keys in the config file, keeping every comment and other line."""
+def save_file_values(config_path: Path, values: Mapping[str, object], *, running: Settings | None = None) -> None:
+    """Edit active assignments and verify the effective values before replacing the file."""
+    temporary = None
     try:
-        text = config_path.read_text(encoding="utf-8")
+        target = config_path.resolve(strict=True)
+        document = tomlkit.parse(target.read_bytes().decode("utf-8"))
         for key, value in values.items():
-            line = f'# {key} = ""' if value is None else f"{key} = {json.dumps(value)}"
-            text, count = re.subn(
-                rf"^#?[ \t]*{key}[ \t]*=.*$", lambda _: line, text, count=1, flags=re.MULTILINE,
-            )
-            if not count:
-                text = text.rstrip("\n") + f"\n{line}\n"
-        config_path.write_text(text, encoding="utf-8")
+            if value is not None:
+                document[key] = value
+            elif key in document:
+                comment = document.item(key).trivia.comment
+                del document[key]
+                if comment:
+                    document.add(tomlkit.comment(comment.removeprefix("#").strip()))
+
+        text = document.as_string()
+        parsed = tomllib.loads(text)
+        _check_file_keys(config_path, parsed)
+        base = running or Settings(data_dir=config_path.parent, config_path=config_path)
+        candidate = _settings_from_values(base, parsed)
+        for key, value in values.items():
+            if getattr(candidate, key) != value:
+                raise ConfigError(f"Saved value for {key} would differ on restart")
+
+        with NamedTemporaryFile(dir=target.parent, delete=False) as staged:
+            temporary = Path(staged.name)
+            staged.write(text.encode("utf-8"))
+        temporary.chmod(stat.S_IMODE(target.stat().st_mode))
+        temporary.replace(target)
+    except (TOMLKitError, tomllib.TOMLDecodeError, UnicodeError) as error:
+        raise ConfigError(f"Invalid TOML in {config_path}: {error}") from error
     except OSError as error:
         raise ConfigError(f"Cannot write {config_path}: {error}") from error
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
 
 
 EDITABLE = ("host", "port", "public_url", "poll_interval_seconds", "local_no_login")
@@ -132,9 +161,13 @@ def _editable_values(settings: Settings) -> dict[str, object]:
 
 def _resolve_file_settings(settings: Settings) -> Settings:
     """Resolve the current file and defaults under the process's CLI and environment overrides."""
+    return _settings_from_values(settings, read_file_values(settings.config_path))
+
+
+def _settings_from_values(settings: Settings, file_values: Mapping[str, object]) -> Settings:
     sources = {key: settings.sources[key] for key in _overridden(settings)}
     values = {key: getattr(settings, key) for key in sources}
-    for key, raw in read_file_values(settings.config_path).items():
+    for key, raw in file_values.items():
         if key in sources:
             continue
         expected = FILE_KEYS[key]
@@ -187,7 +220,7 @@ def save_settings(settings: Settings, submitted: Mapping[str, str]) -> Settings:
         else:
             updates[key] = parse_text_value(key, raw)
     check_ranges(updates)
-    save_file_values(settings.config_path, updates)
+    save_file_values(settings.config_path, updates, running=settings)
     return replace(settings, **{key: value for key, value in updates.items() if key not in RESTART_KEYS})
 
 
