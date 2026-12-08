@@ -1,5 +1,9 @@
+from html import unescape
+
 import pytest
 from fastapi.testclient import TestClient
+
+from todo_manager.config import ConfigError, load_settings
 
 
 @pytest.fixture
@@ -74,6 +78,53 @@ def test_host_and_port_changes_wait_for_restart(web, owner):
 
 def test_no_pending_notice_when_file_matches_running(owner):
     assert 'id="pending-restart"' not in owner.get("/config").text
+
+
+def test_deleted_port_previews_the_startup_default(web, owner):
+    cli = {"data_dir": web.settings.data_dir}
+    path = web.settings.config_path
+    path.write_text("port = 9000\n", encoding="utf-8")
+    web.app.state.settings = load_settings(cli, env={})
+    path.write_text("", encoding="utf-8")
+
+    response = owner.get("/config")
+
+    assert response.status_code == 200
+    restart = load_settings(cli, env={})
+    assert restart.port == 8866
+    assert f'value="{restart.port}"' in response.text
+    assert "Pending restart: port" in response.text
+    assert "Running: 9000" in response.text
+    assert web.app.state.settings.port == 9000
+
+
+@pytest.mark.parametrize("line", ["port = 0", 'port = "9001"'])
+def test_invalid_file_value_shows_the_startup_error(web, owner, line):
+    cli = {"data_dir": web.settings.data_dir}
+    web.settings.config_path.write_text(line, encoding="utf-8")
+    with pytest.raises(ConfigError, match="port") as error:
+        load_settings(cli, env={})
+
+    response = owner.get("/config")
+
+    assert response.status_code == 422
+    assert str(error.value) in unescape(response.text)
+    assert 'id="pending-restart"' not in response.text
+
+
+def test_preview_uses_the_environment_override_for_an_invalid_file_value(web, owner):
+    cli = {"data_dir": web.settings.data_dir}
+    env = {"TODO_MANAGER_PORT": "9100"}
+    web.app.state.settings = load_settings(cli, env)
+    web.settings.config_path.write_text('port = "bad"', encoding="utf-8")
+
+    response = owner.get("/config")
+
+    assert response.status_code == 200
+    assert 'value="9100"' in response.text
+    assert "Overridden by environment variable" in response.text
+    assert 'id="pending-restart"' not in response.text
+    assert load_settings(cli, env).port == 9100
 
 
 @pytest.mark.parametrize(

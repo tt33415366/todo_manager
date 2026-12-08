@@ -123,35 +123,50 @@ class SettingsView:
 
 
 def _overridden(settings: Settings) -> frozenset[str]:
-    return frozenset(key for key in EDITABLE if settings.sources.get(key) in ("cli", "env"))
+    return frozenset(key for key in FILE_KEYS if settings.sources.get(key) in ("cli", "env"))
 
 
-def _running_values(settings: Settings) -> dict[str, object]:
+def _editable_values(settings: Settings) -> dict[str, object]:
     return {key: getattr(settings, key) for key in EDITABLE}
 
 
+def _resolve_file_settings(settings: Settings) -> Settings:
+    """Resolve the current file and defaults under the process's CLI and environment overrides."""
+    sources = {key: settings.sources[key] for key in _overridden(settings)}
+    values = {key: getattr(settings, key) for key in sources}
+    for key, raw in read_file_values(settings.config_path).items():
+        if key in sources:
+            continue
+        expected = FILE_KEYS[key]
+        if type(raw) is not expected:
+            raise ConfigError(
+                f"Invalid value for {key} in {settings.config_path}: expected {expected.__name__}, got {raw!r}"
+            )
+        values[key] = raw
+        sources[key] = "file"
+
+    check_ranges(values)
+    if not values.get("public_url"):
+        values.pop("public_url", None)
+    return Settings(data_dir=settings.data_dir, config_path=settings.config_path, sources=sources, **values)
+
+
 def view_settings(settings: Settings) -> SettingsView:
-    """The running values, overlaid with what the config file now says for keys nothing overrides."""
+    """Preview a restart with the current config file and the same launch overrides."""
     overridden = _overridden(settings)
-    values = _running_values(settings)
-    error = None
     try:
-        file_values = read_file_values(settings.config_path)
+        preview = _resolve_file_settings(settings)
     except ConfigError as problem:
-        file_values, error = {}, str(problem)
-    for key in EDITABLE:
-        if key not in overridden and key in file_values:
-            values[key] = (file_values[key] or None) if key == "public_url" else file_values[key]
-    pending = () if error else tuple(
-        key for key in EDITABLE if key not in overridden and values[key] != getattr(settings, key)
-    )
-    return SettingsView(values, overridden, pending, error)
+        return SettingsView(_editable_values(settings), overridden, error=str(problem))
+    values = _editable_values(preview)
+    pending = tuple(key for key, value in values.items() if value != getattr(settings, key))
+    return SettingsView(values, overridden, pending)
 
 
 def rejected_view(settings: Settings, submitted: Mapping[str, str], error: str) -> SettingsView:
     """Show the running values with the rejected input put back in the form."""
     overridden = _overridden(settings)
-    values = _running_values(settings)
+    values = _editable_values(settings)
     values.update({key: raw for key, raw in submitted.items() if key not in overridden})
     return SettingsView(values, overridden, (), error)
 
@@ -188,34 +203,16 @@ def load_settings(
         cli.get("config") or env.get(ENV_PREFIX + "CONFIG") or data_dir / "config.toml"
     ).expanduser()
 
-    file_values = read_file_values(config_path)
-
-    values: dict[str, object] = {}
+    overrides: dict[str, object] = {}
     sources: dict[str, str] = {}
-    for key, expected in FILE_KEYS.items():
+    for key in FILE_KEYS:
         env_value = env.get(ENV_PREFIX + key.upper())
-        from_file = False
         if key in cli:
-            raw = cli[key]
+            overrides[key] = parse_text_value(key, cli[key])
             sources[key] = "cli"
         elif env_value is not None:
-            raw = env_value
+            overrides[key] = parse_text_value(key, env_value)
             sources[key] = "env"
-        elif key in file_values:
-            raw = file_values[key]
-            from_file = True
-            sources[key] = "file"
-        else:
-            continue
-        if from_file:
-            if type(raw) is not expected:
-                raise ConfigError(f"Invalid value for {key} in {config_path}: expected {expected.__name__}, got {raw!r}")
-            values[key] = raw
-        else:
-            values[key] = parse_text_value(key, raw)
 
-    check_ranges(values)
-    if not values.get("public_url"):
-        values.pop("public_url", None)
-
-    return Settings(data_dir=data_dir, config_path=config_path, sources=sources, **values)
+    launch_settings = Settings(data_dir=data_dir, config_path=config_path, sources=sources, **overrides)
+    return _resolve_file_settings(launch_settings)
