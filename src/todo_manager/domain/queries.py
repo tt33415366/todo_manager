@@ -1,7 +1,8 @@
+from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta, tzinfo
 
-from sqlalchemy import select
+from sqlalchemy import Select, select
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from .models import List, ListStatus, Project, utcnow
@@ -49,9 +50,27 @@ def overview(session: Session) -> list[ProjectGroup]:
     return sorted(grouped.values(), key=lambda g: (not g.project.is_inbox, g.project.name))
 
 
-def _local_midnight_utc(day: date, tz: tzinfo | None) -> datetime:
-    """Start of the local `day` as a naive UTC timestamp."""
-    return datetime.combine(day, time()).replace(tzinfo=tz).astimezone(UTC).replace(tzinfo=None)
+def lists_by_closed_day(
+    session: Session,
+    stmt: Select[tuple[List]],
+    since: date | None,
+    until: date | None,
+    tz: tzinfo | None,
+) -> Iterator[tuple[date, List]]:
+    """Yield closures in the inclusive local date range, preserving the query's order."""
+    if since is not None and until is not None and since > until:
+        return
+    stmt = stmt.where(List.closed_at.is_not(None))
+    # UTC offsets are less than a day. Pad the SQL range, then check each local
+    # date because a clock change can move a timestamp back across midnight.
+    if since is not None and since > date.min:
+        stmt = stmt.where(List.closed_at >= datetime.combine(since - timedelta(days=1), time.min))
+    if until is not None and until < date.max:
+        stmt = stmt.where(List.closed_at <= datetime.combine(until + timedelta(days=1), time.max))
+    for lst in session.scalars(stmt).unique():
+        day = local_day(lst.closed_at, tz)
+        if (since is None or since <= day) and (until is None or day <= until):
+            yield day, lst
 
 
 @dataclass(frozen=True)
@@ -72,20 +91,13 @@ def history(
     statuses = [ListStatus.DONE] + ([ListStatus.ABANDONED] if include_abandoned else [])
     stmt = (
         select(List)
-        .where(List.status.in_(statuses), List.closed_at.is_not(None))
+        .where(List.status.in_(statuses))
         .options(selectinload(List.tasks), joinedload(List.project))
         .order_by(List.closed_at.desc(), List.id.desc())
     )
     if project_id is not None:
         stmt = stmt.where(List.project_id == project_id)
-    if since is not None:
-        stmt = stmt.where(List.closed_at >= _local_midnight_utc(since, tz))
-    if until is not None:
-        stmt = stmt.where(List.closed_at < _local_midnight_utc(until + timedelta(days=1), tz))
-    days: list[HistoryDay] = []
-    for lst in session.scalars(stmt).unique():
-        day = local_day(lst.closed_at, tz)
-        if not days or days[-1].day != day:
-            days.append(HistoryDay(day, []))
-        days[-1].lists.append(lst)
-    return days
+    days: dict[date, list[List]] = {}
+    for day, lst in lists_by_closed_day(session, stmt, since, until, tz):
+        days.setdefault(day, []).append(lst)
+    return [HistoryDay(day, days[day]) for day in sorted(days, reverse=True)]
