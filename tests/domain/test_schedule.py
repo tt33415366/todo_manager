@@ -148,7 +148,7 @@ def test_placed_between_keeps_open_then_done_and_drops_abandoned_and_archived(se
     found = placed_between(session, date(2026, 12, 7), date(2026, 12, 13), UTC)
 
     assert list(found) == [day]
-    assert [l.title for l in found[day]] == ["open", "done"]
+    assert [entry.lst.title for entry in found[day]] == ["open", "done"]
 
 
 def test_done_list_sits_on_its_finished_day_even_without_a_planned_day(session, human):
@@ -157,7 +157,7 @@ def test_done_list_sits_on_its_finished_day_even_without_a_planned_day(session, 
 
     found = placed_between(session, date(2026, 12, 7), date(2026, 12, 13), UTC)
 
-    assert [l.title for l in found[date(2026, 12, 8)]] == ["unplanned"]
+    assert [entry.lst.title for entry in found[date(2026, 12, 8)]] == ["unplanned"]
 
 
 def test_done_list_leaves_its_planned_day_for_its_finished_day(session, human):
@@ -190,19 +190,27 @@ def test_finished_day_window_edges_use_local_days(session, human):
 
     found = placed_between(session, date(2026, 12, 7), date(2026, 12, 13), plus8)
 
-    assert [l.title for l in found[date(2026, 12, 7)]] == ["first"]
+    assert [entry.lst.title for entry in found[date(2026, 12, 7)]] == ["first"]
     assert len(found) == 1
 
 
 def test_reopened_list_returns_to_its_planned_day(session, human):
-    back = create_list(session, human, "back")
-    plan_list(session, human, back.id, date(2026, 12, 9))
-    finish(session, human, back, datetime(2026, 12, 11, 9, tzinfo=UTC))
+    back = create_list(session, human, "back", deadline=date(2026, 12, 8))
+    plan_list(session, human, back.id, date(2026, 12, 7))
+    finish(session, human, back, datetime(2026, 12, 9, 9, tzinfo=UTC))
+
+    finished = placed_between(session, TODAY, date(2026, 12, 13), UTC)
+    assert list(finished) == [date(2026, 12, 9)]
+    (entry,) = finished[date(2026, 12, 9)]
+    assert entry.reason == "finished" and entry.after_deadline
+
     reopen_list(session, human, back.id)
 
     found = placed_between(session, date(2026, 12, 7), date(2026, 12, 13), UTC)
 
-    assert list(found) == [date(2026, 12, 9)]
+    assert list(found) == [date(2026, 12, 7)]
+    (entry,) = found[date(2026, 12, 7)]
+    assert entry.reason == "planned" and not entry.after_deadline
 
 
 def test_build_cells_counts_flags_and_covers_the_grid(session, human):

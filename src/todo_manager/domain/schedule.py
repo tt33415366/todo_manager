@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta, tzinfo
+from typing import Literal
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload, selectinload
@@ -103,43 +104,54 @@ def _finished_in(session: Session, start: date, end: date, tz: tzinfo | None):
             yield day, lst
 
 
+@dataclass(frozen=True)
+class CalendarPlacement:
+    lst: List
+    day: date
+    reason: Literal["planned", "finished"]
+
+    @property
+    def after_deadline(self) -> bool:
+        return self.lst.deadline is not None and self.day > self.lst.deadline
+
+
 def placed_between(
     session: Session, start: date, end: date, tz: tzinfo | None = None
-) -> dict[date, list[List]]:
+) -> dict[date, list[CalendarPlacement]]:
     """Calendar placement: Open Lists on their Planned day, Done Lists on their Finished day."""
     stmt = _visible_lists([ListStatus.OPEN]).where(List.planned_day.between(start, end))
-    days: dict[date, list[List]] = {}
+    days: dict[date, list[CalendarPlacement]] = {}
     for lst in session.scalars(stmt).unique():
-        days.setdefault(lst.planned_day, []).append(lst)
+        days.setdefault(lst.planned_day, []).append(CalendarPlacement(lst, lst.planned_day, "planned"))
     for day, lst in _finished_in(session, start, end, tz):
-        days.setdefault(day, []).append(lst)
-    for lists in days.values():
-        lists.sort(key=lambda lst: (lst.status != ListStatus.OPEN, lst.deadline or date.max, lst.id))
+        days.setdefault(day, []).append(CalendarPlacement(lst, day, "finished"))
+    for entries in days.values():
+        entries.sort(key=lambda entry: (entry.reason == "finished", entry.lst.deadline or date.max, entry.lst.id))
     return dict(sorted(days.items()))
 
 
 @dataclass(frozen=True)
 class DayCell:
     day: date
-    lists: list[List]
+    entries: list[CalendarPlacement]
     open_count: int
     done_count: int
     in_window: bool
     is_today: bool
 
 
-def build_cells(window: Window, planned: dict[date, list[List]], today: date) -> list[DayCell]:
+def build_cells(window: Window, placements: dict[date, list[CalendarPlacement]], today: date) -> list[DayCell]:
     cells = []
     day = window.grid_start
     while day <= window.grid_end:
-        lists = planned.get(day, [])
-        open_count = sum(lst.status == ListStatus.OPEN for lst in lists)
+        entries = placements.get(day, [])
+        open_count = sum(entry.reason == "planned" for entry in entries)
         cells.append(
             DayCell(
                 day=day,
-                lists=lists,
+                entries=entries,
                 open_count=open_count,
-                done_count=len(lists) - open_count,
+                done_count=len(entries) - open_count,
                 in_window=window.start <= day <= window.end,
                 is_today=day == today,
             )
