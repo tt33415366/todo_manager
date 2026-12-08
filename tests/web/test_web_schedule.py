@@ -156,7 +156,7 @@ def test_plan_is_recorded_as_activity(web, owner, seed):
 def test_day_page_groups_by_project_and_lists_done_after_open(web, signed_in, seed):
     def build(s):
         work = create_project(s, HUMAN, "Work")
-        done = create_list(s, HUMAN, "finished one", project_id=work.id)
+        done = create_list(s, HUMAN, "finished one", project_id=work.id, deadline=date(2026, 12, 8))
         complete_list(s, HUMAN, done.id)
         done.closed_at = datetime(2026, 12, 9, 12)
         plan_list(s, HUMAN, create_list(s, HUMAN, "open one", project_id=work.id, deadline=date(2026, 12, 8)).id, date(2026, 12, 9))
@@ -170,7 +170,13 @@ def test_day_page_groups_by_project_and_lists_done_after_open(web, signed_in, se
     assert html.index("Inbox") < html.index("Work")
     assert html.index("open one") < html.index("finished one")
     assert "other day" not in html
-    assert "Planned after Deadline" in html
+    assert "<h1>Wednesday, 09 December 2026</h1>" in html
+    assert '<p class="kicker">Planned day</p>' not in html
+    cards = re.findall(r"<article\b[^>]*>.*?</article>", html, re.S)
+    planned = next(card for card in cards if ">open one</a>" in card)
+    finished = next(card for card in cards if ">finished one</a>" in card)
+    assert "Planned after Deadline" in planned and "Finished after Deadline" not in planned
+    assert "Finished after Deadline" in finished and "Planned after Deadline" not in finished
     assert 'action="/schedule/plan"' in html
 
 
@@ -187,7 +193,7 @@ def test_unplanned_done_list_shows_on_its_finished_day_only(web, signed_in, seed
 
 
 def test_day_page_empty_and_invalid(signed_in):
-    assert "Nothing planned" in signed_in.get("/schedule/day/2026-12-09").text
+    assert "No Lists for this day" in signed_in.get("/schedule/day/2026-12-09").text
     assert signed_in.get("/schedule/day/not-a-date").status_code == 404
 
 

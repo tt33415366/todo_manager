@@ -16,10 +16,12 @@
         {% if cell.open_count %}<span class="count" title="{{ cell.open_count }} open"><b>{{ cell.open_count }}</b><i>{{ 'missed' if cell.day < today else 'open' }}</i></span>{% endif %}
         {% if cell.done_count %}<span class="done-count" title="{{ cell.done_count }} done">✓ {{ cell.done_count }}<i> done</i></span>{% endif %}
       </span>
-      {% if cell.lists %}
+      {% if cell.entries %}
       <template class="peek-src">
-        {% for lst in cell.lists[:5] %}<li class="{{ 'done' if lst.status == 'done' }}">{{ lst.title[:28] }}{{ '…' if lst.title|length > 28 }}</li>{% endfor %}
-        {% if cell.lists|length > 5 %}<li class="more">+{{ cell.lists|length - 5 }} more</li>{% endif %}
+        {% for entry in cell.entries[:5] %}
+        <li class="{{ 'done' if entry.reason == 'finished' }}">{{ entry.lst.title[:28] }}{{ '…' if entry.lst.title|length > 28 }}</li>
+        {% endfor %}
+        {% if cell.entries|length > 5 %}<li class="more">+{{ cell.entries|length - 5 }} more</li>{% endif %}
       </template>
       {% endif %}
     </a>
