@@ -1,4 +1,5 @@
 from datetime import UTC, datetime, timedelta
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import pytest
 from sqlalchemy import update
@@ -103,6 +104,37 @@ def test_timeline_is_grouped_newest_first_with_month_and_year_headers(web, signe
     assert html.count("December 2026") == 1
     assert "1/1 · 1 deferred" in html
     assert "agent:claude" in html
+
+
+def test_history_and_calendar_agree_when_clocks_roll_back_across_midnight(web, signed_in, seed):
+    try:
+        web.app.state.display_tz = ZoneInfo("America/St_Johns")
+    except ZoneInfoNotFoundError:
+        pytest.skip("The St. John's regression needs the IANA time zone database")
+
+    def build(s):
+        # In UTC order, these local dates are November 1, October 31, November 1.
+        for title, hour, minute in (
+            ("First midnight", 2, 30),
+            ("After rollback", 3, 0),
+            ("Second midnight", 3, 30),
+        ):
+            lst = create_list(s, HUMAN, title)
+            complete_list(s, HUMAN, lst.id)
+            close_at(s, lst.id, datetime(2009, 11, 1, hour, minute))
+
+    seed(build)
+    for url in ("/history?from=2009-10-31&to=2009-10-31", "/schedule/day/2009-10-31"):
+        page = signed_in.get(url)
+        assert page.status_code == 200
+        assert "After rollback" in page.text
+        assert "First midnight" not in page.text and "Second midnight" not in page.text
+
+    timeline = signed_in.get(ALL).text
+    assert timeline.count("2009-11-01 Sunday") == 1
+    assert timeline.count("2009-10-31 Saturday") == 1
+    assert timeline.index("2009-11-01 Sunday") < timeline.index("Second midnight") < timeline.index("First midnight")
+    assert timeline.index("First midnight") < timeline.index("2009-10-31 Saturday") < timeline.index("After rollback")
 
 
 def test_abandoned_lists_are_greyed_with_reason_and_can_be_hidden(web, signed_in, seed):

@@ -1,12 +1,12 @@
 from dataclasses import dataclass
-from datetime import date, datetime, time, timedelta, tzinfo
+from datetime import date, timedelta, tzinfo
 from typing import Literal
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from .models import List, ListStatus, Project
-from .queries import local_day
+from .queries import lists_by_closed_day
 
 WEEK = "week"
 MONTH = "month"
@@ -98,18 +98,6 @@ def backlog(session: Session, window: Window, today: date) -> Backlog:
     )
 
 
-def _finished_in(session: Session, start: date, end: date, tz: tzinfo | None):
-    """Done Lists by Finished day; closed_at is naive UTC, so pad the SQL range by a day and filter locally."""
-    pad = timedelta(days=1)
-    lo = datetime.combine(start - pad, time.min)
-    hi = datetime.combine(end + 2 * pad, time.min)
-    stmt = _visible_lists([ListStatus.DONE]).where(List.closed_at >= lo, List.closed_at < hi)
-    for lst in session.scalars(stmt).unique():
-        day = local_day(lst.closed_at, tz)
-        if start <= day <= end:
-            yield day, lst
-
-
 @dataclass(frozen=True)
 class CalendarPlacement:
     lst: List
@@ -129,7 +117,8 @@ def placed_between(
     days: dict[date, list[CalendarPlacement]] = {}
     for lst in session.scalars(stmt).unique():
         days.setdefault(lst.planned_day, []).append(CalendarPlacement(lst, lst.planned_day, "planned"))
-    for day, lst in _finished_in(session, start, end, tz):
+    done_lists = _visible_lists([ListStatus.DONE])
+    for day, lst in lists_by_closed_day(session, done_lists, start, end, tz):
         days.setdefault(day, []).append(CalendarPlacement(lst, day, "finished"))
     for entries in days.values():
         entries.sort(key=lambda entry: (entry.reason == "finished", entry.lst.deadline or date.max, entry.lst.id))
