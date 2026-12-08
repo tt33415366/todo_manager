@@ -38,6 +38,8 @@ The config file is TOML, by default `<data-dir>/config.toml`; it is generated wi
 
 Unknown keys are rejected. Precedence: command-line flags > `TODO_MANAGER_*` environment variables (`TODO_MANAGER_HOST`, `TODO_MANAGER_PORT`, `TODO_MANAGER_PUBLIC_URL`, `TODO_MANAGER_POLL_INTERVAL_SECONDS`, `TODO_MANAGER_LOCAL_NO_LOGIN`, `TODO_MANAGER_CONFIG`) > config file > defaults.
 
+After editing the file by hand, open the Config page to preview what a restart with the same flags and environment would load. Removing a key restores its default unless a flag or environment variable supplies its value. The page shows the running value beside each pending change and reports configuration errors that would prevent startup.
+
 The data directory is set only by `--data-dir` or `TODO_MANAGER_DATA_DIR` (default `~/.todo-manager`), because the config file lives inside it. It holds `config.toml`, `todo.db` and `session_secret`.
 
 ## Reaching the server from other devices
