@@ -239,4 +239,6 @@ def test_missed_list_returns_to_the_backlog_even_when_its_deadline_is_outside_th
 
     result = backlog(session, window, TODAY)
 
-    assert [l.title for l in result.dated] == ["missed"]
+    assert result.dated == []
+    assert result.missed == [missed]
+    assert not result.empty
