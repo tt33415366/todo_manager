@@ -58,11 +58,12 @@ def is_missed(planned_day: date | None, status: str, today: date) -> bool:
 class Backlog:
     overdue: list[List]
     dated: list[List]
+    missed: list[List]
     undated: list[List]
 
     @property
     def empty(self) -> bool:
-        return not (self.overdue or self.dated or self.undated)
+        return not (self.overdue or self.dated or self.missed or self.undated)
 
 
 def _visible_lists(statuses: list[str]):
@@ -79,16 +80,21 @@ def _by_deadline(lst: List) -> tuple:
 
 
 def backlog(session: Session, window: Window, today: date) -> Backlog:
-    overdue, dated, undated = [], [], []
+    overdue, dated, missed, undated = [], [], [], []
     for lst in session.scalars(_visible_lists([ListStatus.OPEN])).unique():
         if lst.deadline is None:
             undated.append(lst)
         elif lst.deadline < today:
             overdue.append(lst)
-        elif window.start <= lst.deadline <= window.end or is_missed(lst.planned_day, lst.status, today):
+        elif window.start <= lst.deadline <= window.end:
             dated.append(lst)
+        elif is_missed(lst.planned_day, lst.status, today):
+            missed.append(lst)
     return Backlog(
-        sorted(overdue, key=_by_deadline), sorted(dated, key=_by_deadline), sorted(undated, key=_by_deadline)
+        overdue=sorted(overdue, key=_by_deadline),
+        dated=sorted(dated, key=_by_deadline),
+        missed=sorted(missed, key=_by_deadline),
+        undated=sorted(undated, key=_by_deadline),
     )
 
 

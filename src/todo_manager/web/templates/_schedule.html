@@ -71,6 +71,12 @@
     <ul class="cards">{% for lst in backlog.dated %}{{ card(lst) }}{% endfor %}</ul>
   </section>
   {% endif %}
+  {% if backlog.missed %}
+  <section class="project">
+    <h2>Missed plans</h2>
+    <ul class="cards">{% for lst in backlog.missed %}{{ card(lst) }}{% endfor %}</ul>
+  </section>
+  {% endif %}
   {% if backlog.undated %}
   <section class="project">
     <h2>No deadline</h2>

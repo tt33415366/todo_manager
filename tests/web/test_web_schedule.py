@@ -95,6 +95,45 @@ def test_backlog_marks_planned_and_missed(web, signed_in, seed):
     assert "Missed 2000-01-01" in html
 
 
+@pytest.mark.parametrize(
+    ("view", "due", "missed"),
+    [
+        ("week", ["Jan 12"], ["Dec 20", "Jan 28", "Feb 02"]),
+        ("month", ["Jan 12", "Jan 28"], ["Dec 20", "Feb 02"]),
+    ],
+)
+def test_missed_cards_appear_once_under_their_backlog_heading(signed_in, seed, monkeypatch, view, due, missed):
+    monkeypatch.setattr("todo_manager.web.schedule.today_local", lambda tz: date(2026, 12, 7))
+
+    def build(session):
+        for title, deadline in (
+            ("Feb 02", date(2027, 2, 2)),
+            ("Jan 28", date(2027, 1, 28)),
+            ("Jan 12", date(2027, 1, 12)),
+            ("Dec 20", date(2026, 12, 20)),
+            ("Overdue List", date(2026, 12, 6)),
+            ("Undated List", None),
+        ):
+            lst = create_list(session, HUMAN, title, deadline=deadline)
+            plan_list(session, HUMAN, lst.id, date(2026, 12, 2))
+
+    seed(build)
+    response = signed_in.get(f"/schedule?view={view}&date=2027-01-12")
+    assert response.status_code == 200
+    backlog = response.text.split('aria-label="Backlog">', 1)[1]
+    sections = re.findall(r"<h2[^>]*>([^<]+)</h2>(.*?)</section>", backlog, re.S)
+    titles_by_section = [
+        (heading, re.findall(r"<h3><a[^>]*>([^<]+)</a></h3>", cards))
+        for heading, cards in sections
+    ]
+    assert titles_by_section == [
+        ("Overdue", ["Overdue List"]),
+        (f"Due this {view}", due),
+        ("Missed plans", missed),
+        ("No deadline", ["Undated List"]),
+    ]
+
+
 def test_fragment_is_partial(signed_in):
     html = signed_in.get("/fragments/schedule?view=week&date=2026-12-09").text
 
