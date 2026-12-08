@@ -46,7 +46,7 @@ def test_unknown_list_renders_the_error_page_with_a_404_heading(web):
 
 def test_history_empty_state_explains_filters(web, seed):
     sign_in(web)
-    assert "Nothing has been completed yet." in web.http.get("/history").text
+    assert "Nothing has been completed yet." in web.http.get("/history?from=&to=").text
 
     def make(session):
         human = Actor.human()

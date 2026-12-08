@@ -108,6 +108,10 @@ _Avoid_: Scheduled date, due day
 The local day on which a List became Done. On the Calendar a Done List sits on its Finished day, whether or not it had a Planned day. Only Done Lists have one; Abandoned Lists do not appear on the Calendar.
 _Avoid_: Done date, completion date
 
+**Closed day**:
+The local day on which a List became Done or Abandoned. History groups and filters Lists by it. For a Done List it is the same day as its Finished day.
+_Avoid_: End date
+
 **Missed**:
 An Open List whose Planned day has passed. It stays on that day and also returns to the Backlog as unplanned; nothing moves it automatically.
 _Avoid_: Slipped, late (Overdue concerns the Deadline)

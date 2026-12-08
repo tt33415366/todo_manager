@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from datetime import UTC, date, datetime, tzinfo
+from datetime import UTC, date, datetime, time, timedelta, tzinfo
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload, selectinload
@@ -49,6 +49,11 @@ def overview(session: Session) -> list[ProjectGroup]:
     return sorted(grouped.values(), key=lambda g: (not g.project.is_inbox, g.project.name))
 
 
+def _local_midnight_utc(day: date, tz: tzinfo | None) -> datetime:
+    """Start of the local `day` as a naive UTC timestamp."""
+    return datetime.combine(day, time()).replace(tzinfo=tz).astimezone(UTC).replace(tzinfo=None)
+
+
 @dataclass(frozen=True)
 class HistoryDay:
     day: date
@@ -60,6 +65,8 @@ def history(
     *,
     project_id: int | None = None,
     include_abandoned: bool = True,
+    since: date | None = None,
+    until: date | None = None,
     tz: tzinfo | None = None,
 ) -> list[HistoryDay]:
     statuses = [ListStatus.DONE] + ([ListStatus.ABANDONED] if include_abandoned else [])
@@ -71,6 +78,10 @@ def history(
     )
     if project_id is not None:
         stmt = stmt.where(List.project_id == project_id)
+    if since is not None:
+        stmt = stmt.where(List.closed_at >= _local_midnight_utc(since, tz))
+    if until is not None:
+        stmt = stmt.where(List.closed_at < _local_midnight_utc(until + timedelta(days=1), tz))
     days: list[HistoryDay] = []
     for lst in session.scalars(stmt).unique():
         day = local_day(lst.closed_at, tz)

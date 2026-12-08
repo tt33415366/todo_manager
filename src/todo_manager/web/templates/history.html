@@ -14,13 +14,15 @@
     <option value="{{ project.id }}" {{ 'selected' if project.id == project_id }}>{{ project.name }}</option>
     {% endfor %}
   </select>
+  <label>From <input type="date" name="from" value="{{ since.isoformat() if since else '' }}"></label>
+  <label>To <input type="date" name="to" value="{{ until.isoformat() if until else '' }}"></label>
   <input type="hidden" name="abandoned" value="0">
   <label><input type="checkbox" name="abandoned" value="1" {{ 'checked' if abandoned }}> Show abandoned</label>
   <noscript><button type="submit">Filter</button></noscript>
 </form>
 
 {% if not days %}
-<p class="empty">{{ 'Nothing matches these filters.' if project_id or not abandoned else 'Nothing has been completed yet.' }}</p>
+<p class="empty">{{ 'Nothing matches these filters.' if project_id or not abandoned or since or until else 'Nothing has been completed yet.' }}</p>
 {% endif %}
 
 <div class="timeline">

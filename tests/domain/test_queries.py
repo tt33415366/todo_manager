@@ -93,3 +93,22 @@ def test_history_filters_by_project_and_hides_abandoned_on_request(session, huma
     assert titles() == ["done", "gone", "other"]
     assert titles(project_id=work.id) == ["done", "gone"]
     assert titles(include_abandoned=False) == ["done", "other"]
+
+
+def test_history_since_and_until_bound_the_closed_day_inclusively(session, human):
+    a = create_list(session, human, "a")
+    b = create_list(session, human, "b")
+    c = create_list(session, human, "c")
+    for lst in (a, b, c):
+        complete_list(session, human, lst.id)
+    _close_at(session, a, datetime(2026, 12, 1, 15, 59))  # 2026-12-01 23:59 at UTC+8
+    _close_at(session, b, datetime(2026, 12, 1, 16, 0))  # 2026-12-02 00:00 at UTC+8
+    _close_at(session, c, datetime(2026, 12, 3, 15, 59))  # 2026-12-03 23:59 at UTC+8
+
+    def titles(**kwargs):
+        return sorted(lst.title for day in history(session, tz=PLUS8, **kwargs) for lst in day.lists)
+
+    assert titles(since=date(2026, 12, 2)) == ["b", "c"]
+    assert titles(until=date(2026, 12, 2)) == ["a", "b"]
+    assert titles(since=date(2026, 12, 2), until=date(2026, 12, 3)) == ["b", "c"]
+    assert titles(since=date(2026, 12, 3), until=date(2026, 12, 2)) == []
