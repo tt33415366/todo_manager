@@ -1,53 +1,32 @@
 {% extends "base.html" %}
+{% from "_macros.html" import button with context %}
 {% block title %}{{ task.title }} · ToDo Manager{% endblock %}
 {% block content %}
+{% set task_late = is_overdue(task.deadline, task.status, today) %}
 <p class="meta"><a href="/lists/{{ task.parent_list.id }}">← {{ task.parent_list.title }}</a></p>
-<h1>{{ task.title }}</h1>
-<p class="meta"><span class="badge {{ task.status }}">{{ task.status|replace('_', ' ') }}</span> · created by {{ task.created_by }}
-  {% if task.status == 'deferred' %} · Deferred: {{ task.defer_reason }}{% endif %}</p>
+<h1><span class="ref" title="task_id for Agents">#{{ task.id }}</span>{{ task.title }}</h1>
+<div class="actions">
+  <a class="button secondary" href="/tasks/{{ task.id }}/edit">Edit</a>
+  {% if task.parent_list.status == 'open' %}
+    {% if task.status == 'open' %}{{ button("/tasks/%d/start"|format(task.id), "Start", css="secondary") }}{% endif %}
+    {% if task.status == 'open' or task.status == 'in_progress' %}
+      {{ button("/tasks/%d/complete"|format(task.id), "Done") }}
+    {% else %}
+      {{ button("/tasks/%d/reopen"|format(task.id), "Reopen", css="secondary") }}
+    {% endif %}
+  {% endif %}
+  {{ button("/tasks/%d/delete"|format(task.id), "Delete", confirm="Delete this Task permanently?", css="danger") }}
+</div>
+<p class="meta"><span class="badge {{ task.status }}">{{ task.status|replace('_', ' ') }}</span>
+  {% if task.status == 'in_progress' %} · <span class="who">{{ task.assignee }}</span>{% endif %}
+  · created by {{ task.created_by }}
+  {% if task.deadline %} · <span class="{{ 'overdue' if task_late }}">Due {{ task.deadline.isoformat() }}{% if task_late %} · Overdue{% endif %}</span>{% endif %}
+</p>
+{% if task.status == 'deferred' %}<p class="meta">Deferred: {{ task.defer_reason }}</p>{% endif %}
 
-<h2>Edit</h2>
-<form method="post" action="/tasks/{{ task.id }}/edit" class="stack">
-  <input type="hidden" name="csrf" value="{{ csrf }}">
-  <label for="title">Title</label>
-  <input id="title" name="title" value="{{ task.title }}" required maxlength="200">
-  <label for="deadline">Deadline (leave empty for none)</label>
-  <input id="deadline" name="deadline" type="date" value="{{ task.deadline.isoformat() if task.deadline else '' }}">
-  <label for="brief">Brief (Markdown)</label>
-  <textarea id="brief" name="brief">{{ task.brief }}</textarea>
-  <label for="retrospective">Retrospective (Markdown)</label>
-  <textarea id="retrospective" name="retrospective">{{ task.retrospective }}</textarea>
-  <div><button type="submit">Save</button></div>
-</form>
+<h2>Brief</h2>
+{% if task.brief %}<div class="md list-prose">{{ task.brief|markdown }}</div>{% else %}<p class="empty">No Brief.</p>{% endif %}
 
-<h2>Complete with a Retrospective</h2>
-<form method="post" action="/tasks/{{ task.id }}/complete" class="stack">
-  <input type="hidden" name="csrf" value="{{ csrf }}">
-  <textarea name="retrospective" placeholder="What did you learn? (optional)"></textarea>
-  <div><button type="submit">Mark as done</button></div>
-</form>
-
-<h2>Defer</h2>
-<form method="post" action="/tasks/{{ task.id }}/defer" class="stack">
-  <input type="hidden" name="csrf" value="{{ csrf }}">
-  <label for="reason">Reason</label>
-  <input id="reason" name="reason" required>
-  <div><button type="submit" class="secondary">Defer Task</button></div>
-</form>
-
-<h2>Move to another List</h2>
-<form method="post" action="/tasks/{{ task.id }}/move" class="stack">
-  <input type="hidden" name="csrf" value="{{ csrf }}">
-  <label for="target_list_id">Move to</label>
-  <select id="target_list_id" name="target_list_id" required>
-    {% for target in targets %}<option value="{{ target.id }}">{{ target.project.name }} / {{ target.title }}</option>{% endfor %}
-  </select>
-  <div><button type="submit" class="secondary" {{ 'disabled' if not targets }}>Move</button></div>
-</form>
-
-<h2>Delete</h2>
-<form method="post" action="/tasks/{{ task.id }}/delete" onsubmit='return confirm("Delete this Task permanently?")'>
-  <input type="hidden" name="csrf" value="{{ csrf }}">
-  <button type="submit" class="danger">Delete Task</button>
-</form>
+<h2>Retrospective</h2>
+{% if task.retrospective %}<div class="md list-prose">{{ task.retrospective|markdown }}</div>{% else %}<p class="empty">No Retrospective yet.</p>{% endif %}
 {% endblock %}

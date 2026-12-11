@@ -15,8 +15,14 @@ from .router import mutating, protected
 @protected.get("/tasks/{task_id}")
 def task_page(task_id: int, request: Request, session: Session = Depends(get_session)):
     task = get_task(session, task_id)
+    return render(request, "task_page.html", nav=True, active="overview", task=task)
+
+
+@protected.get("/tasks/{task_id}/edit")
+def task_edit_page(task_id: int, request: Request, session: Session = Depends(get_session)):
+    task = get_task(session, task_id)
     targets = [lst for lst in query_lists(session, status=ListStatus.OPEN) if lst.id != task.list_id]
-    return render(request, "task_page.html", nav=True, active="overview", task=task, targets=targets)
+    return render(request, "task_edit.html", nav=True, active="overview", task=task, targets=targets)
 
 
 def _back_to_list(list_id: int):

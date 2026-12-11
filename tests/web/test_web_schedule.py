@@ -77,7 +77,7 @@ def test_peek_is_capped_at_five_lines_with_a_more_marker(web, signed_in, seed):
     html = signed_in.get("/schedule?view=week&date=2026-12-09").text
 
     assert "+2 more" in html
-    assert html.count(">item ") == 5 + 7  # five peek lines plus the seven Backlog rows
+    assert len(re.findall(r">(?:#\d+ )?item ", html)) == 5 + 7  # five peek lines plus the seven Backlog rows
 
 
 def test_backlog_marks_planned_and_missed(web, signed_in, seed):
@@ -123,7 +123,7 @@ def test_missed_cards_appear_once_under_their_backlog_heading(signed_in, seed, m
     backlog = response.text.split('aria-label="Backlog">', 1)[1]
     sections = re.findall(r"<h2[^>]*>([^<]+)</h2>(.*?)</section>", backlog, re.S)
     titles_by_section = [
-        (heading, re.findall(r"<h3><a[^>]*>([^<]+)</a></h3>", cards))
+        (heading, re.findall(r"<h3><span[^>]*>[^<]*</span><a[^>]*>([^<]+)</a></h3>", cards))
         for heading, cards in sections
     ]
     assert titles_by_section == [

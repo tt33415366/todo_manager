@@ -19,7 +19,7 @@
       {% if cell.entries %}
       <template class="peek-src">
         {% for entry in cell.entries[:5] %}
-        <li class="{{ 'done' if entry.reason == 'finished' }}">{{ entry.lst.title[:28] }}{{ '…' if entry.lst.title|length > 28 }}</li>
+        <li class="{{ 'done' if entry.reason == 'finished' }}">#{{ entry.lst.id }} {{ entry.lst.title[:28] }}{{ '…' if entry.lst.title|length > 28 }}</li>
         {% endfor %}
         {% if cell.entries|length > 5 %}<li class="more">+{{ cell.entries|length - 5 }} more</li>{% endif %}
       </template>
@@ -33,7 +33,7 @@
 {% set missed = is_missed(lst.planned_day, lst.status, today) %}
 {% set p = progress(lst) %}
 <li class="bl card {{ tone }}" draggable="true" data-list-id="{{ lst.id }}">
-  <h3><a href="/lists/{{ lst.id }}">{{ lst.title }}</a></h3>
+  <h3><span class="ref" title="list_id for Agents">#{{ lst.id }}</span><a href="/lists/{{ lst.id }}">{{ lst.title }}</a></h3>
   {% if p %}
   <div class="bar"><span style="width: {{ (p.done * 100 // p.counted) if p.counted else 100 }}%"></span></div>
   <p class="meta">{{ lst.project.name }} · {{ p.done }}/{{ p.counted }}</p>

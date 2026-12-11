@@ -103,13 +103,30 @@ def test_delete_task_even_in_a_closed_list(web, owner, seed):
 def test_unknown_task_is_404(web, owner):
     assert owner.post("/tasks/999/start").status_code == 404
     assert owner.get("/tasks/999").status_code == 404
+    assert owner.get("/tasks/999/edit").status_code == 404
 
 
-def test_task_page_shows_every_action_form(web, owner, seed):
+def test_task_page_is_read_only_with_quick_actions(web, owner, seed):
+    list_id, (task_id,) = setup(seed, "a")
+
+    html = owner.get(f"/tasks/{task_id}").text
+
+    assert "<form method=\"post\" action=\"/tasks/%d/edit\"" % task_id not in html
+    assert f'href="/tasks/{task_id}/edit"' in html
+    for action in ("start", "complete", "delete"):
+        assert f'action="/tasks/{task_id}/{action}"' in html
+
+    owner.post(f"/tasks/{task_id}/complete")
+    done = owner.get(f"/tasks/{task_id}").text
+    assert f'action="/tasks/{task_id}/reopen"' in done
+    assert f'action="/tasks/{task_id}/complete"' not in done
+
+
+def test_task_edit_page_shows_every_action_form(web, owner, seed):
     list_id, (task_id,) = setup(seed, "a")
     setup(seed, "z")
 
-    html = owner.get(f"/tasks/{task_id}").text
+    html = owner.get(f"/tasks/{task_id}/edit").text
 
     for action in ("edit", "complete", "defer", "move", "delete"):
         assert f'action="/tasks/{task_id}/{action}"' in html

@@ -9,7 +9,7 @@
     {% set p = progress(lst) %}
     {% set late = is_overdue(lst.deadline, lst.status, today) %}
     <article class="card{{ ' late' if late }}">
-      <h3><a href="/lists/{{ lst.id }}">{{ lst.title }}</a></h3>
+      <h3><span class="ref" title="list_id for Agents">#{{ lst.id }}</span><a href="/lists/{{ lst.id }}">{{ lst.title }}</a></h3>
       {% if p %}
       <div class="bar"><span style="width: {{ (p.done * 100 // p.counted) if p.counted else 100 }}%"></span></div>
       <p class="meta">{{ p.done }}/{{ p.counted }}{% if p.deferred %} · {{ p.deferred }} deferred{% endif %}</p>
@@ -20,7 +20,7 @@
       <p class="meta {{ 'overdue' if late }}">Due {{ lst.deadline.isoformat() }}{% if late %} · Overdue{% endif %}</p>
       {% endif %}
       {% for task in lst.tasks if task.status == 'in_progress' %}
-      <p class="working">▶ {{ task.title }} <span class="who">{{ task.assignee }}</span></p>
+      <p class="working">▶ <span class="ref" title="task_id for Agents">#{{ task.id }}</span><a class="title-link" href="/tasks/{{ task.id }}">{{ task.title }}</a> <span class="who">{{ task.assignee }}</span></p>
       {% endfor %}
     </article>
     {% endfor %}

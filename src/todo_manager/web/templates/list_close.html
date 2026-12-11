@@ -2,7 +2,7 @@
 {% block title %}Close {{ lst.title }} · ToDo Manager{% endblock %}
 {% block content %}
 <p class="meta"><a href="/lists/{{ lst.id }}">← {{ lst.title }}</a></p>
-<h1>Close “{{ lst.title }}”</h1>
+<h1><span class="ref" title="list_id for Agents">#{{ lst.id }}</span>Close “{{ lst.title }}”</h1>
 
 <h2>Complete</h2>
 <p class="hint">Every Task must be done or deferred. The Retrospective is optional for you; Agents must write one.</p>

@@ -185,6 +185,15 @@ code { background: var(--tint); padding: .08rem .35rem; border-radius: 5px; font
   color: var(--accent-deep); background: var(--tint); padding: .12rem .55rem; border-radius: 99px;
 }
 .meta .who, .tasks .who { margin-left: 0; }
+.ref {
+  display: inline-block; vertical-align: middle; margin-right: .5rem; padding: .05rem .5rem;
+  font: 500 .68rem/1.5 var(--mono); letter-spacing: .04em; white-space: nowrap;
+  color: var(--accent-deep); background: var(--tint); border: 1px dashed #b9d6cc; border-radius: 6px;
+  user-select: all; cursor: text;
+}
+h1 .ref { font-size: .8rem; }
+.card h3 { padding-right: 5rem; }
+.card h3 .ref { position: absolute; top: 1.95rem; right: 1.5rem; margin: 0; font-size: .62rem; padding: 0 .4rem; }
 
 .badge {
   display: inline-block; padding: .08rem .55rem; font-size: .66rem; letter-spacing: .08em; text-transform: uppercase;
@@ -467,3 +476,10 @@ body.dragging a.day > * { pointer-events: none; }
   :root { --sidebar: 280px; }
   html { font-size: 18px; }
 }
+
+/* ID chip pinned top-right on Task rows and history entries; kept after their base padding rules */
+.tasks li, .entry { position: relative; padding-right: 5.4rem; }
+.tasks li > .ref, .entry > .ref { position: absolute; top: .7rem; right: .8rem; margin: 0; }
+
+.title-link { color: var(--ink); text-decoration: none; }
+.title-link:hover { color: var(--accent-deep); text-decoration: underline; text-underline-offset: 3px; }

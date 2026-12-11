@@ -29,11 +29,16 @@ def localtime(context, moment, fmt: str = "%Y-%m-%d %H:%M") -> str:
     return to_local(moment, context["request"].app.state.display_tz).strftime(fmt)
 
 
+def static_version(name: str) -> int:
+    """Cache-busting token so browsers reload CSS after it changes."""
+    return int((WEB_DIR / "static" / name).stat().st_mtime)
+
+
 def make_templates() -> Jinja2Templates:
     templates = Jinja2Templates(directory=WEB_DIR / "templates")
     templates.env.filters["markdown"] = render_markdown
     templates.env.filters["localtime"] = localtime
-    templates.env.globals.update(progress=progress, is_overdue=is_overdue, is_missed=is_missed, timedelta=timedelta)
+    templates.env.globals.update(progress=progress, is_overdue=is_overdue, is_missed=is_missed, timedelta=timedelta, static_version=static_version)
     return templates
 
 

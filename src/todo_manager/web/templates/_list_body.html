@@ -33,7 +33,8 @@
   {% set task_late = is_overdue(task.deadline, task.status, today) %}
   <li class="{{ task.status }}">
     <span class="badge {{ task.status }}">{{ task.status|replace('_', ' ') }}</span>
-    <strong>{{ task.title }}</strong>
+    <span class="ref" title="task_id for Agents">#{{ task.id }}</span>
+    <strong><a class="title-link" href="/tasks/{{ task.id }}">{{ task.title }}</a></strong>
     {% if task.status == 'in_progress' %}<span class="who">{{ task.assignee }}</span>{% endif %}
     {% if task.deadline %}<span class="meta {{ 'overdue' if task_late }}">Due {{ task.deadline.isoformat() }}{% if task_late %} · Overdue{% endif %}</span>{% endif %}
     {% if task.status == 'deferred' %}<p class="meta">Deferred: {{ task.defer_reason }}</p>{% endif %}

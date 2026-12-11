@@ -19,7 +19,7 @@
     {% set p = progress(lst) %}
     {% set late = is_overdue(lst.deadline, lst.status, today) %}
     <article class="card{{ ' late' if late }}">
-      <h3><a href="/lists/{{ lst.id }}">{{ lst.title }}</a></h3>
+      <h3><span class="ref" title="list_id for Agents">#{{ lst.id }}</span><a href="/lists/{{ lst.id }}">{{ lst.title }}</a></h3>
       <p class="meta"><span class="badge {{ lst.status }}">{{ lst.status }}</span>
         {% if p %}{{ p.done }}/{{ p.counted }}{% else %}No Tasks{% endif %}</p>
       {% if lst.deadline %}
