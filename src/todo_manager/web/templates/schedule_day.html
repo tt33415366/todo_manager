@@ -13,19 +13,23 @@
 {% for group in groups %}
 <section class="project">
   <h2>{{ group[0].lst.project.name }}</h2>
-  <div class="cards">
+  <div class="cards overview-cards">
     {% for entry in group %}
     {% set lst = entry.lst %}
     {% set p = progress(lst) %}
     {% set late = is_overdue(lst.deadline, lst.status, today) %}
     <article class="card{{ ' late' if late }}">
       <h3><span class="ref" title="list_id for Agents">#{{ lst.id }}</span><a href="/lists/{{ lst.id }}">{{ lst.title }}</a></h3>
+      <div class="overview-progress meta">
+        {% if p %}
+        <div class="bar"><span style="width: {{ (p.done * 100 // p.counted) if p.counted else 100 }}%"></span></div>
+        <span>{{ p.done }}/{{ p.counted }}</span>
+        {% else %}No Tasks{% endif %}
+      </div>
+      <div>
       <p class="meta"><span class="badge {{ lst.status }}">{{ lst.status }}</span>
-        {% if p %}{{ p.done }}/{{ p.counted }}{% else %}No Tasks{% endif %}</p>
-      {% if lst.deadline %}
-      <p class="meta {{ 'overdue' if late }}">Due {{ lst.deadline.isoformat() }}{% if late %} · Overdue{% endif %}
-        {% if entry.after_deadline %} · {{ 'Planned after Deadline' if entry.reason == 'planned' else 'Finished after Deadline' }}{% endif %}</p>
-      {% endif %}
+        {% if lst.deadline %} · <span class="{{ 'overdue' if late }}">Due {{ lst.deadline.isoformat() }}{% if late %} · Overdue{% endif %}
+        {% if entry.after_deadline %} · {{ 'Planned after Deadline' if entry.reason == 'planned' else 'Finished after Deadline' }}{% endif %}</span>{% endif %}</p>
       {% if lst.status == 'open' %}
       <form method="post" action="/schedule/plan" class="actions">
         <input type="hidden" name="csrf" value="{{ csrf }}">
@@ -42,6 +46,7 @@
         <button type="submit" class="danger">Unplan</button>
       </form>
       {% endif %}
+      </div>
     </article>
     {% endfor %}
   </div>

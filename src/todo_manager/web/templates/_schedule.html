@@ -34,12 +34,14 @@
 {% set p = progress(lst) %}
 <li class="bl card {{ tone }}" draggable="true" data-list-id="{{ lst.id }}">
   <h3><span class="ref" title="list_id for Agents">#{{ lst.id }}</span><a href="/lists/{{ lst.id }}">{{ lst.title }}</a></h3>
-  {% if p %}
-  <div class="bar"><span style="width: {{ (p.done * 100 // p.counted) if p.counted else 100 }}%"></span></div>
-  <p class="meta">{{ lst.project.name }} · {{ p.done }}/{{ p.counted }}</p>
-  {% else %}
-  <p class="meta">{{ lst.project.name }} · No Tasks</p>
-  {% endif %}
+  <div class="overview-progress meta">
+    {% if p %}
+    <div class="bar"><span style="width: {{ (p.done * 100 // p.counted) if p.counted else 100 }}%"></span></div>
+    <span>{{ p.done }}/{{ p.counted }}</span>
+    {% else %}No Tasks{% endif %}
+  </div>
+  <div>
+  <p class="meta">{{ lst.project.name }}</p>
   {% if lst.deadline %}<p class="meta {{ 'overdue' if tone == 'late' }}">Due {{ lst.deadline.isoformat() }}{% if tone == 'late' %} · Overdue{% endif %}</p>{% endif %}
   {% if missed %}<span class="mark missed">Missed {{ lst.planned_day.isoformat() }}</span>
   {% elif lst.planned_day %}<span class="mark">Planned {{ lst.planned_day.isoformat() }}</span>{% endif %}
@@ -53,6 +55,7 @@
       <button type="submit" class="secondary">Plan</button>
     </form>
   </details>
+  </div>
 </li>
 {% endmacro %}
 
@@ -62,25 +65,25 @@
   {% if backlog.overdue %}
   <section class="project">
     <h2 class="late">Overdue</h2>
-    <ul class="cards">{% for lst in backlog.overdue %}{{ card(lst, "late") }}{% endfor %}</ul>
+    <ul class="cards overview-cards">{% for lst in backlog.overdue %}{{ card(lst, "late") }}{% endfor %}</ul>
   </section>
   {% endif %}
   {% if backlog.dated %}
   <section class="project">
     <h2>Due this {{ window.view }}</h2>
-    <ul class="cards">{% for lst in backlog.dated %}{{ card(lst) }}{% endfor %}</ul>
+    <ul class="cards overview-cards">{% for lst in backlog.dated %}{{ card(lst) }}{% endfor %}</ul>
   </section>
   {% endif %}
   {% if backlog.missed %}
   <section class="project">
     <h2>Missed plans</h2>
-    <ul class="cards">{% for lst in backlog.missed %}{{ card(lst) }}{% endfor %}</ul>
+    <ul class="cards overview-cards">{% for lst in backlog.missed %}{{ card(lst) }}{% endfor %}</ul>
   </section>
   {% endif %}
   {% if backlog.undated %}
   <section class="project">
     <h2>No deadline</h2>
-    <ul class="cards">{% for lst in backlog.undated %}{{ card(lst) }}{% endfor %}</ul>
+    <ul class="cards overview-cards">{% for lst in backlog.undated %}{{ card(lst) }}{% endfor %}</ul>
   </section>
   {% endif %}
 </div>
