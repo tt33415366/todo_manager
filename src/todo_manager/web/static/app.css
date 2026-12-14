@@ -176,10 +176,6 @@ code { background: var(--tint); padding: .08rem .35rem; border-radius: 5px; font
 .bar span { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--ok), #6fc3a2); transition: width .5s ease; }
 .card.late .bar span { background: linear-gradient(90deg, var(--warn), #e58a80); }
 .overdue { color: var(--warn); font-weight: 600; }
-.working {
-  margin: .9rem 0 0; padding-top: .8rem; border-top: 1px dashed var(--rule);
-  display: flex; align-items: center; gap: .55rem; flex-wrap: wrap; font-size: .95rem;
-}
 .who {
   margin-left: auto; font-size: .68rem; letter-spacing: .1em; text-transform: uppercase;
   color: var(--accent-deep); background: var(--tint); padding: .12rem .55rem; border-radius: 99px;
@@ -194,6 +190,36 @@ code { background: var(--tint); padding: .08rem .35rem; border-radius: 5px; font
 h1 .ref { font-size: .8rem; }
 .card h3 { padding-right: 5rem; }
 .card h3 .ref { position: absolute; top: 1.95rem; right: 1.5rem; margin: 0; font-size: .62rem; padding: 0 .4rem; }
+
+.overview-cards .card { overflow-wrap: anywhere; }
+@supports (grid-template-rows: subgrid) {
+  .overview-cards .card { display: grid; grid-row: span 3; grid-template-rows: subgrid; row-gap: 0; }
+}
+.overview-cards h3 { padding-right: 0; margin: 0 0 .6rem; }
+.overview-cards h3 .ref {
+  position: static; float: right; margin: .3rem 0 0 .65rem; border: 0; background: none; font-size: .7rem;
+}
+.overview-progress { display: flex; align-items: center; gap: .7rem; margin: 0; color: var(--ink-soft); }
+.overview-progress .bar { flex: 1; height: 4px; margin: 0; }
+.working { margin-top: .8rem; padding-left: 1.2rem; font-size: .95rem; line-height: 1.35; }
+.working .who {
+  position: relative; background: none; padding: 0; color: var(--ink-soft); letter-spacing: .06em;
+}
+.working .who::before {
+  content: ""; position: absolute; top: .4em; left: -1.2rem; width: .4rem; height: .4rem;
+  border-radius: 50%; background: var(--accent);
+}
+.working-task {
+  position: relative; display: grid; grid-template-columns: auto 1fr; align-items: baseline;
+  gap: .55rem; padding-top: .55rem;
+}
+.working-task::before, .working-task:not(:last-child)::after {
+  content: ""; position: absolute; left: -1rem; top: 0; bottom: 0; border-left: 1px solid var(--rule);
+}
+.working-task::before {
+  width: .7rem; height: 1.2rem; border-bottom: 1px solid var(--rule); border-bottom-left-radius: .45rem;
+}
+.working-task .ref { background: none; border: 0; padding: 0; margin: 0; font-size: .75rem; }
 
 .badge {
   display: inline-block; padding: .08rem .55rem; font-size: .66rem; letter-spacing: .08em; text-transform: uppercase;

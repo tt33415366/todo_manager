@@ -63,6 +63,22 @@ def test_cards_show_progress_deferred_and_who_is_working(web, signed_in, seed):
     assert "No Tasks" in html
 
 
+def test_active_tasks_group_by_assignee_and_keep_their_links(signed_in, seed):
+    def build(s):
+        lst = create_list(s, HUMAN, "Ship", tasks=[TaskDraft(t) for t in ("Build", "Review", "Test", "Wait")])
+        for task, actor in zip(lst.tasks, (CLAUDE, Actor.agent("reviewer"), CLAUDE)):
+            start_task(s, actor, task.id)
+        return [task.id for task in lst.tasks]
+
+    build_id, review_id, test_id, waiting_id = seed(build)
+    html = signed_in.get("/fragments/overview").text
+    assert html.count("agent:claude") == 1
+    assert html.index("agent:claude") < html.index(">Build</a>") < html.index(">Test</a>") < html.index("agent:reviewer")
+    for task_id, title in ((build_id, "Build"), (review_id, "Review"), (test_id, "Test")):
+        assert f'#{task_id}</span>' in html and f'href="/tasks/{task_id}">{title}</a>' in html
+    assert f'href="/tasks/{waiting_id}"' not in html
+
+
 def test_titles_are_escaped(web, signed_in, seed):
     seed(lambda s: create_list(s, HUMAN, "<b>bold</b>"))
 
