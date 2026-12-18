@@ -43,7 +43,7 @@ Vocabulary is defined in [CONTEXT.md](../CONTEXT.md). Authentication rationale i
   - Project: `list_projects`, `create_project`
   - List: `list_lists` (filter by Project and status), `get_list` (includes Tasks), `create_list` (may include Tasks), `update_list` (Brief, Deadline, Project), `complete_list` (Retrospective required), `abandon_list` (reason required), `reopen_list`
   - Task: `add_tasks` (append or insert at a position), `update_task`, `start_task`, `complete_task` (Retrospective optional), `defer_task` (reason required), `reopen_task`, `move_task`, `delete_task`
-- A single workflow text (when to create a List, when to start / complete / defer, the Retrospective template) is used both as the MCP `instructions` field and as a copyable snippet on the setup guide page. Per-tool usage lives in tool descriptions only.
+- Two workflow texts: the MCP `instructions` field (when to create a List, when to start / complete / defer / abandon, the Retrospective template), and a shorter Agent workflow text offered as a copyable snippet on the setup guide page (the standing rules for `AGENTS.md`: reuse the existing List when resuming, add Tasks when the scope expands, complete after verification, report at the end). Per-tool usage lives in tool descriptions only.
 
 ## Web UI
 

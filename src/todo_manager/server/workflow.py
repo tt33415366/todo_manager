@@ -25,3 +25,16 @@ structure:
 Completing the last Task does not close the List; you must call complete_list yourself. \
 Follow-ups in a Retrospective are text only; create new Lists for them if they need tracking.
 """
+
+AGENTS_MD_TEXT = """\
+## ToDo Manager
+
+- Before starting multi-step work, call `list_projects` and publish the goal and verifiable tasks \
+with `create_list` in the matching project (Inbox if none fits). When resuming the same work, update \
+its existing list. Use `add_tasks` when the scope expands.
+- Call `start_task` when starting each task. If another owner is active, coordinate with the user. \
+After verification, call `complete_task` and record the result. For a temporary blocker, record what \
+is needed to resume in the current task. Use `defer_task` with a reason when work moves out of scope.
+- When every task is complete or deferred, call `complete_list` with Outcome, Deviations, Lessons \
+and Follow-ups. Report the list ID and what was actually verified.
+"""

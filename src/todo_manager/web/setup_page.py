@@ -1,6 +1,6 @@
 from fastapi import Request
 
-from ..server.workflow import WORKFLOW_TEXT
+from ..server.workflow import AGENTS_MD_TEXT
 from .addresses import default_url, discover, host_of, is_loopback
 from .render import render
 from .router import protected
@@ -19,7 +19,7 @@ def render_setup(request: Request, *, token: str | None = None, name: str | None
     response = render(
         request, "setup.html", nav=True, active="setup",
         token=token, name=name, candidates=candidates, chosen=chosen, snippets=snippets,
-        server_sentinel=SERVER, workflow_text=WORKFLOW_TEXT,
+        server_sentinel=SERVER, workflow_text=AGENTS_MD_TEXT,
         chosen_is_loopback=is_loopback(host_of(chosen)),
         listens_on_loopback=is_loopback(settings.host),
     )

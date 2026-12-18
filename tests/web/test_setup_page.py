@@ -2,7 +2,7 @@ import re
 from dataclasses import replace
 from html.parser import HTMLParser
 
-from todo_manager.server.workflow import WORKFLOW_TEXT
+from todo_manager.server.workflow import AGENTS_MD_TEXT, WORKFLOW_TEXT
 from todo_manager.web.addresses import build_candidates
 from todo_manager.web.snippets import PLACEHOLDER_TOKEN, SERVER, build_snippets
 
@@ -41,7 +41,8 @@ def test_setup_page_shows_placeholder_snippets_and_the_workflow_text(web, owner)
     for tab in ("cursor", "claude", "codex", "json"):
         assert f'data-tab="{tab}"' in html and f'data-panel="{tab}"' in html and f'id="snippet-{tab}"' in html
     assert "claude mcp add --transport http todo-manager http://testserver/mcp" in html
-    assert 'id="workflow-text"' in html and WORKFLOW_TEXT.splitlines()[0] in html
+    assert Page(html).pre_text["workflow-text"] == AGENTS_MD_TEXT
+    assert WORKFLOW_TEXT.splitlines()[0] not in html
     assert 'data-copy="workflow-text"' in html and 'data-copy="snippet-cursor"' in html
 
 
