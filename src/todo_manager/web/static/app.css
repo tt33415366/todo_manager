@@ -502,3 +502,30 @@ body.dragging a.day > * { pointer-events: none; }
 
 .title-link { color: var(--ink); text-decoration: none; }
 .title-link:hover { color: var(--accent-deep); text-decoration: underline; text-underline-offset: 3px; }
+
+/* ---------- History Gantt ---------- */
+.gantt { overflow-x: auto; margin-top: .5rem; }
+.gantt-grid { min-width: 760px; }
+.g-row { display: grid; grid-template-columns: minmax(220px, 32%) 1fr; gap: 1rem; align-items: center; }
+.g-axis { padding: 0 calc(1rem + 1px); margin-bottom: .3rem; }
+.g-name { min-width: 0; overflow-wrap: anywhere; }
+.g-name .meta { margin: .1rem 0; }
+.g-name .ref { float: right; margin: .3rem 0 0 .65rem; font-size: .7rem; }
+.g-list { background: var(--surface); border: 1px solid var(--rule); border-radius: 12px; padding: .75rem 1rem; margin-bottom: .55rem; box-shadow: var(--shadow); }
+.g-list.abandoned { opacity: .62; }
+.g-list a { color: var(--ink); text-decoration: none; }
+.g-list a:hover { color: var(--accent-deep); }
+.g-list-row a { font-family: var(--serif); font-size: 1.3rem; font-weight: 600; }
+.g-task-row { margin-top: .45rem; padding-top: .45rem; border-top: 1px dashed var(--rule); }
+.g-track { position: relative; height: 1.5rem; background: var(--tint); border-radius: 6px; overflow: hidden; }
+.g-axis .g-track { height: 1.1rem; background: none; overflow: visible; }
+.g-tick { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--rule); }
+.g-tick-label { position: absolute; font-family: var(--mono); font-size: .66rem; color: var(--muted); white-space: nowrap; }
+.g-span, .g-stint { position: absolute; top: .3rem; bottom: .3rem; min-width: 6px; border-radius: 4px; background: var(--muted); }
+.g-span { top: .55rem; bottom: .55rem; opacity: .55; }
+.g-span.done, .g-stint.done, .g-mark.done { background: var(--ok); }
+.g-stint.deferred, .g-mark.deferred { background: var(--amber); }
+.g-stint.taken_over { background: var(--coral); }
+.g-span.clipped, .g-stint.clipped { border-left: 3px dashed var(--ink); border-radius: 0 4px 4px 0; }
+.g-mark { position: absolute; top: 50%; width: .6rem; height: .6rem; margin: -.3rem 0 0 -.3rem; border-radius: 2px; transform: rotate(45deg); background: var(--muted); }
+.g-mark.clipped { margin-left: 0; transform: none; width: 3px; border-radius: 0; outline: 1px dashed var(--ink); }

@@ -8,7 +8,7 @@ from todo_manager.domain.actors import Actor
 from todo_manager.domain.lists import TaskDraft, abandon_list, complete_list, create_list
 from todo_manager.domain.models import List
 from todo_manager.domain.projects import create_project
-from todo_manager.domain.tasks import complete_task, defer_task
+from todo_manager.domain.tasks import complete_task, defer_task, start_task
 
 ALL = "/history?from=&to="
 HUMAN = Actor.human()
@@ -197,3 +197,95 @@ def test_abandoned_hidden_input_precedes_checkbox(signed_in):
 
 def test_history_requires_login(web):
     assert web.http.get("/history").status_code == 303
+
+
+GANTT = ALL + "&view=gantt"
+
+
+def build_gantt(stamped):
+    def build(s):
+        work = create_project(s, HUMAN, "Work")
+        a = create_list(s, CLAUDE, "alpha list", project_id=work.id, tasks=[TaskDraft("draft"), TaskDraft("polish")])
+        stamped(s, datetime(2026, 12, 3, 10, 0), start_task, CLAUDE, a.tasks[0].id)
+        stamped(s, datetime(2026, 12, 3, 10, 30), complete_task, CLAUDE, a.tasks[0].id)
+        stamped(s, datetime(2026, 12, 3, 11, 0), defer_task, CLAUDE, a.tasks[1].id, "later")
+        complete_list(s, CLAUDE, a.id, "retro")
+        c = create_list(s, HUMAN, "gamma list", tasks=[TaskDraft("never")])
+        abandon_list(s, HUMAN, c.id, "not needed")
+        s.flush()
+        close_at(s, a.id, datetime(2026, 12, 3, 12, 0))
+        close_at(s, c.id, datetime(2026, 12, 2, 9, 0))
+        return work.id
+
+    return build
+
+
+def test_day_list_is_the_default_view_and_links_to_the_gantt(web, signed_in, seed):
+    seed(build_timeline)
+
+    html = signed_in.get(ALL).text
+
+    assert 'class="timeline"' in html and 'class="gantt"' not in html
+    assert 'href="/history?project_id=&amp;from=&amp;to=&amp;abandoned=1&amp;view=gantt"' in html
+    assert 'class="timeline"' in signed_in.get(ALL + "&view=nope").text
+
+
+def test_gantt_draws_work_spans_stints_and_marks(web, signed_in, seed, stamped):
+    seed(build_gantt(stamped))
+
+    html = signed_in.get(GANTT).text
+
+    assert 'class="gantt"' in html and 'class="timeline"' not in html
+    assert html.index("gamma list") < html.index("alpha list")
+    assert 'class="g-span done"' in html and "12-03 10:00–12:00 · 2h 00m" in html
+    assert 'class="g-stint done"' in html and "agent:claude · 12-03 10:00–10:30 · 30m" in html
+    assert 'class="g-mark deferred"' in html and "agent:claude · 12-03 11:00" in html
+    assert 'href="/lists/' in html and 'href="/tasks/' in html
+    assert "never" in html
+
+
+def test_gantt_greys_abandoned_lists_and_shows_the_reason_on_hover(web, signed_in, seed, stamped):
+    seed(build_gantt(stamped))
+
+    html = signed_in.get(GANTT).text
+
+    assert 'class="g-list abandoned"' in html
+    assert 'title="Abandoned: not needed"' in html
+    assert 'class="g-mark abandoned"' in html
+
+
+def test_gantt_keeps_the_history_filters(web, signed_in, seed, stamped):
+    work_id = seed(build_gantt(stamped))
+
+    shown = signed_in.get(GANTT).text
+    hidden = signed_in.get(GANTT + "&abandoned=0").text
+    work = signed_in.get(GANTT + f"&project_id={work_id}").text
+    day = signed_in.get("/history?from=2026-12-02&to=2026-12-02&view=gantt").text
+
+    assert '<input type="hidden" name="view" value="gantt">' in shown
+    assert "gamma list" not in hidden and "alpha list" in hidden
+    assert "gamma list" not in work and "alpha list" in work
+    assert "gamma list" in day and "alpha list" not in day
+
+
+def test_gantt_marks_work_that_started_before_from(web, signed_in, seed, stamped):
+    def build(s):
+        a = create_list(s, CLAUDE, "overnight", tasks=[TaskDraft("x"), TaskDraft("y")])
+        stamped(s, datetime(2026, 12, 2, 23, 0), start_task, CLAUDE, a.tasks[0].id)
+        stamped(s, datetime(2026, 12, 3, 1, 0), complete_task, CLAUDE, a.tasks[0].id)
+        stamped(s, datetime(2026, 12, 2, 22, 0), complete_task, CLAUDE, a.tasks[1].id)
+        complete_list(s, CLAUDE, a.id, "retro")
+        s.flush()
+        close_at(s, a.id, datetime(2026, 12, 3, 2, 0))
+
+    seed(build)
+
+    html = signed_in.get("/history?from=2026-12-03&to=2026-12-03&view=gantt").text
+
+    assert 'class="g-stint done clipped"' in html and 'class="g-span done clipped"' in html
+    assert 'class="g-mark done clipped"' in html
+
+
+def test_empty_gantt_shows_the_same_messages(signed_in):
+    assert "Nothing has been completed yet" in signed_in.get(GANTT).text
+    assert "Nothing matches these filters." in signed_in.get("/history?view=gantt").text
