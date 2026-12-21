@@ -7,12 +7,12 @@
     <h1>History</h1>
   </div>
   <nav class="seg" aria-label="History view">
-    <a href="/history?{{ filter_query }}" class="{{ 'on' if view == 'list' }}">Day list</a>
-    <a href="/history?{{ filter_query }}&amp;view=gantt" class="{{ 'on' if view == 'gantt' }}">Gantt</a>
+    <a href="/history?{{ filter_query }}" class="{{ 'on' if view == 'list' }}"{% if view == 'list' %} aria-current="page"{% endif %}>Day list</a>
+    <a href="/history?{{ filter_query }}&amp;view=gantt" class="{{ 'on' if view == 'gantt' }}"{% if view == 'gantt' %} aria-current="page"{% endif %}>Gantt</a>
   </nav>
 </header>
 <form method="get" action="/history" class="filters" onchange="this.requestSubmit()">
-  <input type="hidden" name="view" value="{{ view }}">
+  {% if view == 'gantt' %}<input type="hidden" name="view" value="gantt">{% endif %}
   <select name="project_id">
     <option value="">All Projects</option>
     {% for project in projects %}

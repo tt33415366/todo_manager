@@ -1,4 +1,5 @@
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import pytest
@@ -215,7 +216,10 @@ def build_gantt(stamped):
         s.flush()
         close_at(s, a.id, datetime(2026, 12, 3, 12, 0))
         close_at(s, c.id, datetime(2026, 12, 2, 9, 0))
-        return work.id
+        return SimpleNamespace(
+            project=work.id, alpha=a.id, gamma=c.id,
+            tasks=[a.tasks[0].id, a.tasks[1].id, c.tasks[0].id],
+        )
 
     return build
 
@@ -230,17 +234,36 @@ def test_day_list_is_the_default_view_and_links_to_the_gantt(web, signed_in, see
     assert 'class="timeline"' in signed_in.get(ALL + "&view=nope").text
 
 
+def test_day_list_marks_its_link_current_and_adds_no_view_to_filter_urls(signed_in):
+    html = signed_in.get(ALL).text
+
+    assert 'name="view"' not in html
+    assert 'class="on" aria-current="page">Day list</a>' in html
+    assert 'class="">Gantt</a>' in html
+
+
+def test_gantt_marks_its_link_current_and_links_back_to_the_day_list(signed_in):
+    html = signed_in.get(GANTT).text
+
+    assert 'class="on" aria-current="page">Gantt</a>' in html
+    assert '<a href="/history?project_id=&amp;from=&amp;to=&amp;abandoned=1" class="">Day list</a>' in html
+
+
 def test_gantt_draws_work_spans_stints_and_marks(web, signed_in, seed, stamped):
-    seed(build_gantt(stamped))
+    ids = seed(build_gantt(stamped))
 
     html = signed_in.get(GANTT).text
 
     assert 'class="gantt"' in html and 'class="timeline"' not in html
     assert html.index("gamma list") < html.index("alpha list")
-    assert 'class="g-span done"' in html and "12-03 10:00–12:00 · 2h 00m" in html
-    assert 'class="g-stint done"' in html and "agent:claude · 12-03 10:00–10:30 · 30m" in html
-    assert 'class="g-mark deferred"' in html and "agent:claude · 12-03 11:00" in html
-    assert 'href="/lists/' in html and 'href="/tasks/' in html
+    assert 'class="g-span done"' in html and 'title="12-03 10:00–12:00 · 2h 00m"' in html
+    assert 'class="g-stint done"' in html and "agent:claude · 12-03 10:00–10:30 · 30m · done" in html
+    assert 'class="g-mark deferred"' in html and "agent:claude · 12-03 11:00 · deferred" in html
+    assert 'title="12-02 09:00"' in html
+    for list_id in (ids.alpha, ids.gamma):
+        assert f'href="/lists/{list_id}"' in html
+    for task_id in ids.tasks:
+        assert f'href="/tasks/{task_id}"' in html
     assert "never" in html
 
 
@@ -254,15 +277,30 @@ def test_gantt_greys_abandoned_lists_and_shows_the_reason_on_hover(web, signed_i
     assert 'class="g-mark abandoned"' in html
 
 
+def test_gantt_escapes_titles_and_the_abandon_reason(web, signed_in, seed):
+    def build(s):
+        lst = create_list(s, HUMAN, '<b>list</b> "l"', tasks=[TaskDraft('<b>task</b> "t"')])
+        abandon_list(s, HUMAN, lst.id, '<b>why</b> "w"')
+
+    seed(build)
+
+    html = signed_in.get(GANTT).text
+
+    assert "<b>" not in html
+    assert "&lt;b&gt;list&lt;/b&gt; &#34;l&#34;</a>" in html
+    assert "&lt;b&gt;task&lt;/b&gt; &#34;t&#34;</a>" in html
+    assert 'title="Abandoned: &lt;b&gt;why&lt;/b&gt; &#34;w&#34;">' in html
+
+
 def test_gantt_keeps_the_history_filters(web, signed_in, seed, stamped):
-    work_id = seed(build_gantt(stamped))
+    work_id = seed(build_gantt(stamped)).project
 
     shown = signed_in.get(GANTT).text
     hidden = signed_in.get(GANTT + "&abandoned=0").text
     work = signed_in.get(GANTT + f"&project_id={work_id}").text
     day = signed_in.get("/history?from=2026-12-02&to=2026-12-02&view=gantt").text
 
-    assert '<input type="hidden" name="view" value="gantt">' in shown
+    assert shown.count('<input type="hidden" name="view" value="gantt">') == 1
     assert "gamma list" not in hidden and "alpha list" in hidden
     assert "gamma list" not in work and "alpha list" in work
     assert "gamma list" in day and "alpha list" not in day

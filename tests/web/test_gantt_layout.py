@@ -118,7 +118,7 @@ def test_task_rows_carry_stints_and_marks_with_their_actor():
     row = chart.rows[0].tasks[0]
     assert row.task is task
     assert row.stints == [Stretch(25.0, 5.0, False, "taken_over", "agent:claude · 12-03 06:00–07:12 · 1h 12m · taken over")]
-    assert row.marks == [Mark(37.5, False, "deferred", "human · 12-03 09:00")]
+    assert row.marks == [Mark(37.5, False, "deferred", "human · 12-03 09:00 · deferred")]
 
 
 def only_a_marker_the_day_before_closing():
@@ -129,7 +129,7 @@ def only_a_marker_the_day_before_closing():
 def test_axis_starts_on_the_day_of_an_earlier_marker():
     chart = layout(only_a_marker_the_day_before_closing(), None, UTC)
 
-    assert chart.rows[0].tasks[0].marks == [Mark(25.0, False, "done", "human · 12-02 12:00")]
+    assert chart.rows[0].tasks[0].marks == [Mark(25.0, False, "done", "human · 12-02 12:00 · done")]
     assert chart.rows[0].mark == Mark(75.0, False, "done", "12-03 12:00")
     assert chart.ticks[0].label == "12-02"
 
@@ -137,7 +137,7 @@ def test_axis_starts_on_the_day_of_an_earlier_marker():
 def test_a_marker_before_from_is_clipped_at_the_left_edge():
     chart = layout(only_a_marker_the_day_before_closing(), date(2026, 12, 3), UTC)
 
-    assert chart.rows[0].tasks[0].marks == [Mark(0.0, True, "done", "human · 12-02 12:00")]
+    assert chart.rows[0].tasks[0].marks == [Mark(0.0, True, "done", "human · 12-02 12:00 · done")]
     assert chart.ticks[0].label == "12-03"
 
 
@@ -146,7 +146,7 @@ def test_a_stint_entirely_before_from_is_an_empty_clipped_stretch_at_the_left_ed
 
     chart = layout([GanttList(closed_list(T(12)), T(6, day=2), [item])], date(2026, 12, 3), UTC)
 
-    assert chart.rows[0].tasks[0].stints == [Stretch(0.0, 0.0, True, "done", "human · 12-02 06:00–08:00 · 2h 00m")]
+    assert chart.rows[0].tasks[0].stints == [Stretch(0.0, 0.0, True, "done", "human · 12-02 06:00–08:00 · 2h 00m · done")]
 
 
 @pytest.mark.parametrize("since", [date(2026, 12, 4), date(2026, 12, 5)])

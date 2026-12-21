@@ -10,7 +10,7 @@ from ..domain.queries import local_day, local_midnight, to_local
 _DAY = timedelta(days=1)
 _STEPS = [timedelta(hours=h) for h in (1, 2, 3, 6, 12)] + [timedelta(days=d) for d in (1, 2, 7, 14, 30, 90, 365)]
 _MAX_TICKS = 12
-_ENDED = {"done": "", "deferred": "", "taken_over": " · taken over", "closed": " · unfinished"}
+_ENDED = {"done": " · done", "deferred": " · deferred", "taken_over": " · taken over", "closed": " · unfinished"}
 
 
 @dataclass(frozen=True)
@@ -99,8 +99,8 @@ class _Axis:
         left = self.pos(start)
         return Stretch(left, round(self.pos(end) - left, 2), start < self.start, outcome, text)
 
-    def mark(self, at: datetime, outcome: str, prefix: str = "") -> Mark:
-        return Mark(self.pos(at), at < self.start, outcome, f"{prefix}{to_local(at, self.tz):%m-%d %H:%M}")
+    def mark(self, at: datetime, outcome: str, prefix: str = "", suffix: str = "") -> Mark:
+        return Mark(self.pos(at), at < self.start, outcome, f"{prefix}{to_local(at, self.tz):%m-%d %H:%M}{suffix}")
 
     def ticks(self) -> list[Tick]:
         """Ticks follow the local calendar, so a day label always sits on that day's local midnight."""
@@ -151,7 +151,7 @@ def layout(lists: list[GanttList], since: date | None, tz: tzinfo | None) -> Cha
             TaskRow(
                 item.task,
                 [axis.stretch(s.start, s.end, s.outcome, f"{s.actor} · ", _ENDED[s.outcome]) for s in item.stints],
-                [axis.mark(m.at, m.outcome, f"{m.actor} · ") for m in item.markers],
+                [axis.mark(m.at, m.outcome, f"{m.actor} · ", f" · {m.outcome}") for m in item.markers],
             )
             for item in row.tasks
         ]
