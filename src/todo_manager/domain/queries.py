@@ -79,15 +79,8 @@ class HistoryDay:
     lists: list[List]
 
 
-def history(
-    session: Session,
-    *,
-    project_id: int | None = None,
-    include_abandoned: bool = True,
-    since: date | None = None,
-    until: date | None = None,
-    tz: tzinfo | None = None,
-) -> list[HistoryDay]:
+def closed_lists_stmt(project_id: int | None, include_abandoned: bool) -> Select[tuple[List]]:
+    """Done (and optionally Abandoned) Lists, newest closure first, with Tasks and Project loaded."""
     statuses = [ListStatus.DONE] + ([ListStatus.ABANDONED] if include_abandoned else [])
     stmt = (
         select(List)
@@ -97,6 +90,19 @@ def history(
     )
     if project_id is not None:
         stmt = stmt.where(List.project_id == project_id)
+    return stmt
+
+
+def history(
+    session: Session,
+    *,
+    project_id: int | None = None,
+    include_abandoned: bool = True,
+    since: date | None = None,
+    until: date | None = None,
+    tz: tzinfo | None = None,
+) -> list[HistoryDay]:
+    stmt = closed_lists_stmt(project_id, include_abandoned)
     days: dict[date, list[List]] = {}
     for day, lst in lists_by_closed_day(session, stmt, since, until, tz):
         days.setdefault(day, []).append(lst)
