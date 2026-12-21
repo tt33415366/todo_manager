@@ -514,9 +514,25 @@ body.dragging a.day > * { pointer-events: none; }
 .g-name .ref { float: right; margin: .3rem 0 0 .65rem; font-size: .7rem; }
 .g-list { background: var(--surface); border: 1px solid var(--rule); border-radius: 12px; padding: .75rem 1rem; margin-bottom: .55rem; box-shadow: var(--shadow); }
 .g-list.abandoned { opacity: .62; }
+.g-list[open] { border-color: #bfd9cf; }
+.g-list > summary { list-style: none; cursor: pointer; }
+.g-list > summary::-webkit-details-marker { display: none; }
+.g-list > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 8px; }
 .g-list a { color: var(--ink); text-decoration: none; }
 .g-list a:hover { color: var(--accent-deep); }
 .g-list-row a { font-family: var(--serif); font-size: 1.3rem; font-weight: 600; }
+.g-chev {
+  display: inline-block; width: .42rem; height: .42rem; margin: 0 .5rem .14rem 0;
+  border-right: 1.5px solid var(--ink-soft); border-bottom: 1.5px solid var(--ink-soft);
+  transform: rotate(-45deg); vertical-align: middle; transition: transform .18s ease;
+}
+.g-list[open] > summary .g-chev { transform: rotate(45deg); }
+.g-count {
+  display: inline-block; margin-left: .35rem; white-space: nowrap;
+  font-family: var(--mono); font-size: .66rem; letter-spacing: .08em;
+  text-transform: uppercase; color: var(--muted);
+}
+.g-tasks { margin-top: .2rem; }
 .g-task-row { margin-top: .45rem; padding-top: .45rem; border-top: 1px dashed var(--rule); }
 .g-track { position: relative; height: 1.5rem; background: var(--tint); border-radius: 6px; overflow: hidden; }
 .g-axis .g-track { height: 1.1rem; background: none; overflow: visible; }

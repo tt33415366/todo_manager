@@ -1,4 +1,26 @@
 {% set gridlines %}{% for tick in gantt.ticks %}<i class="g-tick" style="left: {{ tick.left }}%"></i>{% endfor %}{% endset %}
+{% macro list_head(row, gridlines) %}
+{% set lst = row.lst %}
+<div class="g-row g-list-row">
+  <div class="g-name">
+    {% if row.tasks %}<span class="g-chev" aria-hidden="true"></span>{% endif %}
+    <span class="ref" title="list_id for Agents">#{{ lst.id }}</span>
+    <a href="/lists/{{ lst.id }}"{% if lst.status == 'abandoned' %} title="Abandoned: {{ lst.abandon_reason }}"{% endif %}>{{ lst.title }}</a>
+    <span class="badge {{ lst.status }}">{{ lst.status }}</span>
+    {% if row.tasks %}<span class="g-count">{{ row.tasks|length }} Task{{ 's' if row.tasks|length != 1 else '' }}</span>{% endif %}
+    <p class="meta">{{ lst.project.name }} · {{ lst.closed_by }} · {{ (row.span or row.mark).text }}</p>
+    {% if lst.status == 'abandoned' %}<p class="meta">Reason: {{ lst.abandon_reason }}</p>{% endif %}
+  </div>
+  <div class="g-track">
+    {{ gridlines }}
+    {% if row.span %}
+    <span class="g-span {{ row.span.outcome }}{{ ' clipped' if row.span.clipped }}" style="left: {{ row.span.left }}%; width: {{ row.span.width }}%" title="{{ row.span.text }}"></span>
+    {% else %}
+    <span class="g-mark {{ row.mark.outcome }}{{ ' clipped' if row.mark.clipped }}" style="left: {{ row.mark.left }}%" title="{{ row.mark.text }}"></span>
+    {% endif %}
+  </div>
+</div>
+{% endmacro %}
 <div class="gantt">
   <div class="gantt-grid">
     <div class="g-row g-axis">
@@ -8,44 +30,35 @@
       </div>
     </div>
     {% for row in gantt.rows %}
-    {% set lst = row.lst %}
-    <section class="g-list{{ ' abandoned' if lst.status == 'abandoned' }}">
-      <div class="g-row g-list-row">
-        <div class="g-name">
-          <span class="ref" title="list_id for Agents">#{{ lst.id }}</span>
-          <a href="/lists/{{ lst.id }}"{% if lst.status == 'abandoned' %} title="Abandoned: {{ lst.abandon_reason }}"{% endif %}>{{ lst.title }}</a>
-          <span class="badge {{ lst.status }}">{{ lst.status }}</span>
-          <p class="meta">{{ lst.project.name }} · {{ lst.closed_by }} · {{ (row.span or row.mark).text }}</p>
-          {% if lst.status == 'abandoned' %}<p class="meta">Reason: {{ lst.abandon_reason }}</p>{% endif %}
+    {% if row.tasks %}
+    <details class="g-list{{ ' abandoned' if row.lst.status == 'abandoned' }}">
+      <summary>{{ list_head(row, gridlines) }}</summary>
+      <div class="g-tasks">
+        {% for item in row.tasks %}
+        <div class="g-row g-task-row">
+          <div class="g-name">
+            <a href="/tasks/{{ item.task.id }}">{{ item.task.title }}</a>
+            <span class="badge {{ item.task.status }}">{{ item.task.status|replace('_', ' ') }}</span>
+            {% for drawn in item.stints + item.marks %}<p class="meta">{{ drawn.text }}</p>{% endfor %}
+          </div>
+          <div class="g-track">
+            {{ gridlines }}
+            {% for stint in item.stints %}
+            <span class="g-stint {{ stint.outcome }}{{ ' clipped' if stint.clipped }}" style="left: {{ stint.left }}%; width: {{ stint.width }}%" title="{{ stint.text }}"></span>
+            {% endfor %}
+            {% for mark in item.marks %}
+            <span class="g-mark {{ mark.outcome }}{{ ' clipped' if mark.clipped }}" style="left: {{ mark.left }}%" title="{{ mark.text }}"></span>
+            {% endfor %}
+          </div>
         </div>
-        <div class="g-track">
-          {{ gridlines }}
-          {% if row.span %}
-          <span class="g-span {{ row.span.outcome }}{{ ' clipped' if row.span.clipped }}" style="left: {{ row.span.left }}%; width: {{ row.span.width }}%" title="{{ row.span.text }}"></span>
-          {% else %}
-          <span class="g-mark {{ row.mark.outcome }}{{ ' clipped' if row.mark.clipped }}" style="left: {{ row.mark.left }}%" title="{{ row.mark.text }}"></span>
-          {% endif %}
-        </div>
+        {% endfor %}
       </div>
-      {% for item in row.tasks %}
-      <div class="g-row g-task-row">
-        <div class="g-name">
-          <a href="/tasks/{{ item.task.id }}">{{ item.task.title }}</a>
-          <span class="badge {{ item.task.status }}">{{ item.task.status|replace('_', ' ') }}</span>
-          {% for drawn in item.stints + item.marks %}<p class="meta">{{ drawn.text }}</p>{% endfor %}
-        </div>
-        <div class="g-track">
-          {{ gridlines }}
-          {% for stint in item.stints %}
-          <span class="g-stint {{ stint.outcome }}{{ ' clipped' if stint.clipped }}" style="left: {{ stint.left }}%; width: {{ stint.width }}%" title="{{ stint.text }}"></span>
-          {% endfor %}
-          {% for mark in item.marks %}
-          <span class="g-mark {{ mark.outcome }}{{ ' clipped' if mark.clipped }}" style="left: {{ mark.left }}%" title="{{ mark.text }}"></span>
-          {% endfor %}
-        </div>
-      </div>
-      {% endfor %}
+    </details>
+    {% else %}
+    <section class="g-list{{ ' abandoned' if row.lst.status == 'abandoned' }}">
+      {{ list_head(row, gridlines) }}
     </section>
+    {% endif %}
     {% endfor %}
   </div>
 </div>

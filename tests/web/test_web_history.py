@@ -267,6 +267,19 @@ def test_gantt_draws_work_spans_stints_and_marks(web, signed_in, seed, stamped):
     assert "never" in html
 
 
+def test_gantt_collapses_tasks_until_a_list_is_opened(web, signed_in, seed, stamped):
+    seed(build_gantt(stamped))
+
+    html = signed_in.get(GANTT).text
+
+    assert '<details class="g-list"' in html
+    assert ">2 Tasks</span>" in html and ">1 Task</span>" in html
+    draft = html.index(">draft</a>")
+    opened = html.rfind("<details", 0, draft)
+    assert opened != -1 and " open" not in html[opened:html.index(">", opened)]
+    assert draft < html.index("</details>", draft)
+
+
 def test_gantt_greys_abandoned_lists_and_shows_the_reason(web, signed_in, seed, stamped):
     seed(build_gantt(stamped))
 
