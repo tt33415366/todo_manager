@@ -3,7 +3,8 @@ from datetime import UTC, date, datetime
 from todo_manager.domain.gantt import Marker, Stint, gantt
 from todo_manager.domain.lists import TaskDraft, abandon_list, complete_list, create_list, reopen_list
 from todo_manager.domain.projects import create_project
-from todo_manager.domain.tasks import complete_task, defer_task, delete_task, move_task, reopen_task, start_task
+from todo_manager.domain.queries import history
+from todo_manager.domain.tasks import add_tasks, complete_task, defer_task, delete_task, move_task, reopen_task, start_task
 
 
 def T(hour, minute=0):
@@ -137,6 +138,23 @@ def test_deleted_tasks_are_not_drawn(session, human, agent, stamped):
     assert row.work_start == T(10)
 
 
+def test_a_new_task_does_not_inherit_a_deleted_tasks_stints(session, human, agent, stamped):
+    lst = create_list(session, agent, "a", tasks=[TaskDraft("x")])
+    gone_id = lst.tasks[0].id
+    stamped(session, T(10), start_task, agent, gone_id)
+    delete_task(session, human, gone_id)
+    session.flush()
+    [fresh] = add_tasks(session, agent, lst.id, [TaskDraft("y")])
+    assert fresh.id == gone_id  # SQLite reuses the highest id once its row is deleted
+    _close(session, lst, T(11), abandon_list, human, "dropped")
+
+    [row] = gantt(session)
+
+    assert [t.task.title for t in row.tasks] == ["y"]
+    assert (row.tasks[0].stints, row.tasks[0].markers) == ([], [])
+    assert row.work_start is None
+
+
 def test_lists_are_ordered_by_work_start_then_closing_time(session, human, agent, stamped):
     late = create_list(session, agent, "late", tasks=[TaskDraft("x")])
     mid = create_list(session, agent, "mid", tasks=[TaskDraft("x")])
@@ -161,7 +179,10 @@ def test_gantt_selects_the_same_lists_as_history(session, human):
     _close(session, c, datetime(2026, 12, 1, 10), abandon_list, human, "no")
 
     def titles(**kwargs):
-        return [row.lst.title for row in gantt(session, tz=UTC, **kwargs)]
+        rows = gantt(session, tz=UTC, **kwargs)
+        in_history = {lst.id for day in history(session, tz=UTC, **kwargs) for lst in day.lists}
+        assert {row.lst.id for row in rows} == in_history
+        return [row.lst.title for row in rows]
 
     assert titles() == ["c", "b", "a"]
     assert titles(include_abandoned=False) == ["b", "a"]

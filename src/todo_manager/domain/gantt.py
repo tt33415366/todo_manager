@@ -42,13 +42,17 @@ class GanttList:
 
 
 def _trace(entries: list[Activity], closed_at: datetime) -> tuple[list[Stint], list[Marker]]:
-    """Replay one Task's start/complete/defer Activity, oldest first."""
+    """Replay one Task's create/start/complete/defer Activity, oldest first."""
     stints: list[Stint] = []
     markers: list[Marker] = []
     start: datetime | None = None
     actor = ""
     for entry in entries:
-        if entry.action == "task.started":
+        if entry.action == "task.created":
+            # SQLite hands a deleted Task's id to the next new Task, and the deleted Task's
+            # Activity stays behind: whatever precedes the creation belongs to that earlier Task.
+            stints, markers, start = [], [], None
+        elif entry.action == "task.started":
             if start is None:
                 start, actor = entry.at, entry.actor
             elif entry.actor != actor:
@@ -80,8 +84,8 @@ def gantt(
     task_ids = [task.id for lst in lists for task in lst.tasks]
     entries = session.scalars(
         select(Activity)
-        .where(Activity.task_id.in_(task_ids), Activity.action.in_(("task.started", *_ENDINGS)))
-        .order_by(Activity.at, Activity.id)
+        .where(Activity.task_id.in_(task_ids), Activity.action.in_(("task.created", "task.started", *_ENDINGS)))
+        .order_by(Activity.id)  # append-only, so id order is the order of events whatever the clock said
     )
     by_task: dict[int, list[Activity]] = {}
     for entry in entries:
