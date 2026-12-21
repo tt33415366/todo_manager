@@ -716,6 +716,8 @@ git commit -m "feat(history): lay Stints and Work spans out on a time axis"
 
 ### Task 3: Gantt view on the History page
 
+> **Amended after review (commits `673539c`, `c8b369b`, `e7b028d`, `6b84d18`).** The code below is the original plan text; the implementation differs as follows. (1) Stint and Task-marker text names the outcome (`done`, `deferred`, `taken over`, `unfinished`) so colour is not the only cue. (2) The hidden `view` field is output only in the Gantt view, and the active switch link has `aria-current="page"`. (3) `.gantt` uses `contain: inline-size` so the minimum width scrolls inside it on narrow screens. (4) `Chart` is named `GanttLayout` and the template variable is `gantt`, because the glossary avoids "chart". (5) In Task 1, `gantt()` also reads `task.created` and orders Activity by id, so a new Task that reuses a deleted Task's id does not inherit its Stints.
+
 **Files:**
 - Modify: `src/todo_manager/web/history.py`
 - Modify: `src/todo_manager/web/templates/history.html`
