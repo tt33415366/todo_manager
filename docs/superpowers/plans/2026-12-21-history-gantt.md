@@ -424,6 +424,8 @@ git commit -m "feat(history): rebuild Stints and Work spans from Activity"
 
 ### Task 2: Lay Stints out on a time axis
 
+> **Amended after review (commit `3ec32bf`).** The code below is the original plan text; the implementation differs in three ways. (1) `Bar` is named `Stretch`, `_Axis.bar` is `_Axis.stretch` and `format_duration` is `format_length`, to respect the vocabulary constraint. (2) The axis starts on the day of the earliest drawn moment including point markers, is clamped so it never starts after its last day, and `Mark` is `Mark(left, clipped, outcome, text)`. (3) Ticks follow the local calendar so day labels stay on local midnight across a daylight-saving change.
+
 **Files:**
 - Modify: `src/todo_manager/domain/queries.py` (add `local_midnight` after `today_local`)
 - Create: `src/todo_manager/web/gantt_layout.py`
@@ -723,7 +725,7 @@ git commit -m "feat(history): lay Stints and Work spans out on a time axis"
 - Test: `tests/web/test_web_history.py`
 
 **Interfaces:**
-- Consumes: `gantt(session, *, project_id, include_abandoned, since, until, tz) -> list[GanttList]` from `domain/gantt.py` (Task 1); `layout(lists, since, tz) -> Chart` from `web/gantt_layout.py` (Task 2) with `Chart.ticks[*].left/.label`, `Chart.rows[*].lst/.span/.mark/.tasks`, `TaskRow.task/.stints/.marks`, `Bar.left/.width/.clipped/.outcome/.text`, `Mark.left/.outcome/.text`; the `stamped` fixture (Task 1).
+- Consumes: `gantt(session, *, project_id, include_abandoned, since, until, tz) -> list[GanttList]` from `domain/gantt.py` (Task 1); `layout(lists, since, tz) -> Chart` from `web/gantt_layout.py` (Task 2) with `Chart.ticks[*].left/.label`, `Chart.rows[*].lst/.span/.mark/.tasks`, `TaskRow.task/.stints/.marks`, `Stretch.left/.width/.clipped/.outcome/.text` (the class the Task 2 code below calls `Bar`; see the amendment note in Task 2), `Mark.left/.clipped/.outcome/.text`; the `stamped` fixture (Task 1).
 - Produces: `/history?view=gantt`. Template context gains `view` (`"list"` or `"gantt"`), `chart` (`Chart` or `None`), `filter_query` (URL-encoded current filters without `view`) and `empty` (bool).
 
 - [ ] **Step 1: Write the failing tests**
@@ -808,9 +810,10 @@ def test_gantt_keeps_the_history_filters(web, signed_in, seed, stamped):
 
 def test_gantt_marks_work_that_started_before_from(web, signed_in, seed, stamped):
     def build(s):
-        a = create_list(s, CLAUDE, "overnight", tasks=[TaskDraft("x")])
+        a = create_list(s, CLAUDE, "overnight", tasks=[TaskDraft("x"), TaskDraft("y")])
         stamped(s, datetime(2026, 12, 2, 23, 0), start_task, CLAUDE, a.tasks[0].id)
         stamped(s, datetime(2026, 12, 3, 1, 0), complete_task, CLAUDE, a.tasks[0].id)
+        stamped(s, datetime(2026, 12, 2, 22, 0), complete_task, CLAUDE, a.tasks[1].id)
         complete_list(s, CLAUDE, a.id, "retro")
         s.flush()
         close_at(s, a.id, datetime(2026, 12, 3, 2, 0))
@@ -820,6 +823,7 @@ def test_gantt_marks_work_that_started_before_from(web, signed_in, seed, stamped
     html = signed_in.get("/history?from=2026-12-03&to=2026-12-03&view=gantt").text
 
     assert 'class="g-stint done clipped"' in html and 'class="g-span done clipped"' in html
+    assert 'class="g-mark done clipped"' in html
 
 
 def test_empty_gantt_shows_the_same_messages(signed_in):
@@ -986,7 +990,7 @@ The only changes from the current file are: the `<nav class="seg">` in the heade
           {% if row.span %}
           <span class="g-span {{ row.span.outcome }}{{ ' clipped' if row.span.clipped }}" style="left: {{ row.span.left }}%; width: {{ row.span.width }}%" title="{{ row.span.text }}"></span>
           {% else %}
-          <span class="g-mark {{ row.mark.outcome }}" style="left: {{ row.mark.left }}%" title="{{ row.mark.text }}"></span>
+          <span class="g-mark {{ row.mark.outcome }}{{ ' clipped' if row.mark.clipped }}" style="left: {{ row.mark.left }}%" title="{{ row.mark.text }}"></span>
           {% endif %}
         </div>
       </div>
@@ -1003,7 +1007,7 @@ The only changes from the current file are: the `<nav class="seg">` in the heade
           <span class="g-stint {{ stint.outcome }}{{ ' clipped' if stint.clipped }}" style="left: {{ stint.left }}%; width: {{ stint.width }}%" title="{{ stint.text }}"></span>
           {% endfor %}
           {% for mark in item.marks %}
-          <span class="g-mark {{ mark.outcome }}" style="left: {{ mark.left }}%" title="{{ mark.text }}"></span>
+          <span class="g-mark {{ mark.outcome }}{{ ' clipped' if mark.clipped }}" style="left: {{ mark.left }}%" title="{{ mark.text }}"></span>
           {% endfor %}
         </div>
       </div>
@@ -1047,6 +1051,7 @@ Add at the very end of the file:
 .g-stint.taken_over { background: var(--coral); }
 .g-span.clipped, .g-stint.clipped { border-left: 3px dashed var(--ink); border-radius: 0 4px 4px 0; }
 .g-mark { position: absolute; top: 50%; width: .6rem; height: .6rem; margin: -.3rem 0 0 -.3rem; border-radius: 2px; transform: rotate(45deg); background: var(--muted); }
+.g-mark.clipped { margin-left: 0; transform: none; width: 3px; border-radius: 0; outline: 1px dashed var(--ink); }
 ```
 
 `closed` Stints and `abandoned` spans and marks keep the default `var(--muted)` fill.
@@ -1067,7 +1072,7 @@ Replace the `- **History**:` bullet with these two bullets:
 ```markdown
 - **History** (`/history`): closed Lists (`done` and `abandoned`) in two views sharing the same filters: Project, From and To (both endpoint dates included, matched against the local Closed day), and a toggle that hides `abandoned` Lists. The view is kept in the URL (`/history?view=gantt`); anything else is the Day list. Clicking a List shows its Brief, Retrospective, every Task with status and Retrospective, and the List's Activity.
   - **Day list** (default): groups Lists by Closed day, newest day first, with one heading per day and entries ordered by closing time, newest first. For a Done List, its Closed day is also its Finished day on the Calendar. Year and month headers mark the start of each period. `abandoned` Lists are shown greyed with their reason.
-  - **Gantt**: the same Lists on one time axis, ordered by the start of their Work span (Lists without one by closing time), each followed by its Tasks in position order. Stints are rebuilt from Activity: a Stint runs from `task.started` to the next `task.completed` or `task.deferred`, a `task.started` by another Actor, or the List's final close, and is labelled with the Actor who started it. A Task finished without a running Stint, and a List with no Stints, get a point marker instead. Stints follow a Task through a Move; deleted Tasks are not drawn. The axis covers whole local days from the earliest drawn start (never before From) to the latest Closed day; work that started before From is cut at the left edge and marked. Colour shows the outcome, `abandoned` Lists are greyed with their reason on hover, and List and Task rows link to their pages. Read-only, no JavaScript.
+  - **Gantt**: the same Lists on one time axis, ordered by the start of their Work span (Lists without one by closing time), each followed by its Tasks in position order. Stints are rebuilt from Activity: a Stint runs from `task.started` to the next `task.completed` or `task.deferred`, a `task.started` by another Actor, or the List's final close, and is labelled with the Actor who started it. A Task finished without a running Stint, and a List with no Stints, get a point marker instead. Stints follow a Task through a Move; deleted Tasks are not drawn. The axis covers whole local days from the earliest drawn start (never before From) to the latest Closed day; work that started before From, and point markers before From, are cut at the left edge and marked. Colour shows the outcome, `abandoned` Lists are greyed with their reason on hover, and List and Task rows link to their pages. Read-only, no JavaScript.
 ```
 
 - [ ] **Step 10: Commit**
