@@ -6,6 +6,7 @@ from todo_manager.domain.queries import (
     history,
     is_overdue,
     local_day,
+    local_midnight,
     overview,
     to_local,
     today_local,
@@ -112,3 +113,8 @@ def test_history_since_and_until_bound_the_closed_day_inclusively(session, human
     assert titles(until=date(2026, 12, 2)) == ["a", "b"]
     assert titles(since=date(2026, 12, 2), until=date(2026, 12, 3)) == ["b", "c"]
     assert titles(since=date(2026, 12, 3), until=date(2026, 12, 2)) == []
+
+
+def test_local_midnight_is_the_utc_start_of_a_local_day():
+    assert local_midnight(date(2026, 12, 3), UTC) == datetime(2026, 12, 3, 0, 0)
+    assert local_midnight(date(2026, 12, 3), PLUS8) == datetime(2026, 12, 2, 16, 0)

@@ -27,6 +27,13 @@ def today_local(tz: tzinfo | None = None) -> date:
     return local_day(utcnow(), tz)
 
 
+def local_midnight(day: date, tz: tzinfo | None = None) -> datetime:
+    """The naive UTC timestamp at which `day` begins; tz=None means the server's local zone."""
+    local = datetime.combine(day, time.min)
+    local = local.replace(tzinfo=tz) if tz is not None else local.astimezone()
+    return local.astimezone(UTC).replace(tzinfo=None)
+
+
 @dataclass(frozen=True)
 class ProjectGroup:
     project: Project
