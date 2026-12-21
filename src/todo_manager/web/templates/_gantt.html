@@ -1,13 +1,13 @@
-{% set gridlines %}{% for tick in chart.ticks %}<i class="g-tick" style="left: {{ tick.left }}%"></i>{% endfor %}{% endset %}
+{% set gridlines %}{% for tick in gantt.ticks %}<i class="g-tick" style="left: {{ tick.left }}%"></i>{% endfor %}{% endset %}
 <div class="gantt">
   <div class="gantt-grid">
     <div class="g-row g-axis">
       <div class="g-name"></div>
       <div class="g-track">
-        {% for tick in chart.ticks %}<span class="g-tick-label" style="left: {{ tick.left }}%">{{ tick.label }}</span>{% endfor %}
+        {% for tick in gantt.ticks %}<span class="g-tick-label" style="left: {{ tick.left }}%">{{ tick.label }}</span>{% endfor %}
       </div>
     </div>
-    {% for row in chart.rows %}
+    {% for row in gantt.rows %}
     {% set lst = row.lst %}
     <section class="g-list{{ ' abandoned' if lst.status == 'abandoned' }}">
       <div class="g-row g-list-row">

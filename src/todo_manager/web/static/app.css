@@ -504,7 +504,7 @@ body.dragging a.day > * { pointer-events: none; }
 .title-link:hover { color: var(--accent-deep); text-decoration: underline; text-underline-offset: 3px; }
 
 /* ---------- History Gantt ---------- */
-/* contain: the chart's minimum width must scroll inside .gantt, not widen the page */
+/* contain: the Gantt's minimum width must scroll inside .gantt, not widen the page */
 .gantt { overflow-x: auto; contain: inline-size; margin-top: .5rem; }
 .gantt-grid { min-width: 760px; }
 .g-row { display: grid; grid-template-columns: minmax(220px, 32%) 1fr; gap: 1rem; align-items: center; }

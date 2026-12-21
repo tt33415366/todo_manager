@@ -51,9 +51,9 @@ def history_page(
     include_abandoned = abandoned != "0"
     view = "gantt" if view == "gantt" else "list"
     filters = dict(project_id=project_id, include_abandoned=include_abandoned, since=since, until=until, tz=tz)
-    days, chart = [], None
+    days, gantt_layout = [], None
     if view == "gantt":
-        chart = layout(gantt(session, **filters), since, tz)
+        gantt_layout = layout(gantt(session, **filters), since, tz)
     else:
         days = history(session, **filters)
     filter_query = urlencode({
@@ -64,8 +64,8 @@ def history_page(
     })
     return render(
         request, "history.html", nav=True, active="history",
-        days=days, chart=chart, view=view, filter_query=filter_query,
-        empty=not (chart.rows if chart else days),
+        days=days, gantt=gantt_layout, view=view, filter_query=filter_query,
+        empty=not (gantt_layout.rows if gantt_layout else days),
         projects=list_projects(session, include_archived=True),
         project_id=project_id, abandoned=include_abandoned, since=since, until=until,
     )

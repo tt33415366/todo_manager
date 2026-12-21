@@ -56,7 +56,7 @@ class ListRow:
 
 
 @dataclass(frozen=True)
-class Chart:
+class GanttLayout:
     ticks: list[Tick]
     rows: list[ListRow]
 
@@ -128,14 +128,14 @@ def _drawn_moments(row: GanttList) -> Iterator[datetime]:
             yield marker.at
 
 
-def layout(lists: list[GanttList], since: date | None, tz: tzinfo | None) -> Chart:
+def layout(lists: list[GanttList], since: date | None, tz: tzinfo | None) -> GanttLayout:
     """Place Work spans, Stints and markers on an axis of whole local days that fits the drawn work.
 
     The axis starts on the day of the earliest drawn moment, but never before `since`: work that
     began earlier is cut at the left edge. It ends after the latest Closed day.
     """
     if not lists:
-        return Chart([], [])
+        return GanttLayout([], [])
     first_day = local_day(min(moment for row in lists for moment in _drawn_moments(row)), tz)
     if since is not None:
         first_day = max(first_day, since)
@@ -156,4 +156,4 @@ def layout(lists: list[GanttList], since: date | None, tz: tzinfo | None) -> Cha
             for item in row.tasks
         ]
         rows.append(ListRow(lst, span, mark, tasks))
-    return Chart(axis.ticks(), rows)
+    return GanttLayout(axis.ticks(), rows)
