@@ -267,13 +267,14 @@ def test_gantt_draws_work_spans_stints_and_marks(web, signed_in, seed, stamped):
     assert "never" in html
 
 
-def test_gantt_greys_abandoned_lists_and_shows_the_reason_on_hover(web, signed_in, seed, stamped):
+def test_gantt_greys_abandoned_lists_and_shows_the_reason(web, signed_in, seed, stamped):
     seed(build_gantt(stamped))
 
     html = signed_in.get(GANTT).text
 
     assert 'class="g-list abandoned"' in html
     assert 'title="Abandoned: not needed"' in html
+    assert '<p class="meta">Reason: not needed</p>' in html
     assert 'class="g-mark abandoned"' in html
 
 
