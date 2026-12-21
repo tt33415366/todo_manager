@@ -1,5 +1,7 @@
+from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, tzinfo
+from functools import cached_property
 
 from ..domain.gantt import GanttList
 from ..domain.models import List, Task
@@ -18,12 +20,14 @@ class Tick:
 
 
 @dataclass(frozen=True)
-class Bar:
+class Stretch:
     """A Work span or a Stint, positioned as percentages of the axis."""
 
     left: float
     width: float
-    clipped: bool  # it started before the axis does
+    # It started before the axis does. One that also ended before it has left 0 and width 0;
+    # the page draws that as a thin clipped sliver at the left edge.
+    clipped: bool
     outcome: str
     text: str
 
@@ -31,6 +35,7 @@ class Bar:
 @dataclass(frozen=True)
 class Mark:
     left: float
+    clipped: bool  # it happened before the axis starts
     outcome: str
     text: str
 
@@ -38,14 +43,14 @@ class Mark:
 @dataclass(frozen=True)
 class TaskRow:
     task: Task
-    stints: list[Bar]
+    stints: list[Stretch]
     marks: list[Mark]
 
 
 @dataclass(frozen=True)
 class ListRow:
     lst: List
-    span: Bar | None
+    span: Stretch | None
     mark: Mark | None  # set instead of `span` when the List has no Work span
     tasks: list[TaskRow]
 
@@ -56,7 +61,7 @@ class Chart:
     rows: list[ListRow]
 
 
-def format_duration(length: timedelta) -> str:
+def format_length(length: timedelta) -> str:
     minutes = int(length.total_seconds() // 60)
     if minutes < 1:
         return "<1m"
@@ -71,61 +76,81 @@ def format_duration(length: timedelta) -> str:
 
 @dataclass(frozen=True)
 class _Axis:
-    start: datetime  # naive UTC, a local midnight
-    end: datetime
+    first_day: date  # local days, both on the axis
+    last_day: date
     tz: tzinfo | None
+
+    @cached_property
+    def start(self) -> datetime:
+        return local_midnight(self.first_day, self.tz)
+
+    @cached_property
+    def end(self) -> datetime:
+        return local_midnight(self.last_day + _DAY, self.tz)
 
     def pos(self, moment: datetime) -> float:
         share = (moment - self.start) / (self.end - self.start)
         return round(min(max(share, 0.0), 1.0) * 100, 2)
 
-    def bar(self, start: datetime, end: datetime, outcome: str, prefix: str = "", suffix: str = "") -> Bar:
+    def stretch(self, start: datetime, end: datetime, outcome: str, prefix: str = "", suffix: str = "") -> Stretch:
         begins, ends = to_local(start, self.tz), to_local(end, self.tz)
         until = f"{ends:%H:%M}" if begins.date() == ends.date() else f"{ends:%m-%d %H:%M}"
-        text = f"{prefix}{begins:%m-%d %H:%M}–{until} · {format_duration(end - start)}{suffix}"
+        text = f"{prefix}{begins:%m-%d %H:%M}–{until} · {format_length(end - start)}{suffix}"
         left = self.pos(start)
-        return Bar(left, round(self.pos(end) - left, 2), start < self.start, outcome, text)
+        return Stretch(left, round(self.pos(end) - left, 2), start < self.start, outcome, text)
 
     def mark(self, at: datetime, outcome: str, prefix: str = "") -> Mark:
-        return Mark(self.pos(at), outcome, f"{prefix}{to_local(at, self.tz):%m-%d %H:%M}")
+        return Mark(self.pos(at), at < self.start, outcome, f"{prefix}{to_local(at, self.tz):%m-%d %H:%M}")
 
     def ticks(self) -> list[Tick]:
+        """Ticks follow the local calendar, so a day label always sits on that day's local midnight."""
         total = self.end - self.start
         step = next((step for step in _STEPS if total / step <= _MAX_TICKS), _STEPS[-1])
         day_format = "%Y-%m-%d" if step >= timedelta(days=30) else "%m-%d"
         ticks = []
-        moment = self.start
-        while moment < self.end:
-            local = to_local(moment, self.tz)
-            within_day = step < _DAY and (local.hour or local.minute)
-            ticks.append(Tick(self.pos(moment), local.strftime("%H:%M" if within_day else day_format)))
-            moment += step
+        day = self.first_day
+        while day <= self.last_day:
+            moment = local_midnight(day, self.tz)
+            ticks.append(Tick(self.pos(moment), day.strftime(day_format)))
+            next_day = local_midnight(day + _DAY, self.tz)
+            while step < _DAY and (moment := moment + step) < next_day:
+                ticks.append(Tick(self.pos(moment), f"{to_local(moment, self.tz):%H:%M}"))
+            day += max(step, _DAY)
         return ticks
 
 
-def layout(lists: list[GanttList], since: date | None, tz: tzinfo | None) -> Chart:
-    """Place Work spans and Stints on an axis of whole local days that fits the drawn work.
+def _drawn_moments(row: GanttList) -> Iterator[datetime]:
+    yield row.lst.closed_at
+    if row.work_start:
+        yield row.work_start
+    for item in row.tasks:
+        for marker in item.markers:
+            yield marker.at
 
-    The axis starts on the day of the earliest start, but never before `since`: work that began
-    earlier is cut at the left edge. It ends after the latest Closed day.
+
+def layout(lists: list[GanttList], since: date | None, tz: tzinfo | None) -> Chart:
+    """Place Work spans, Stints and markers on an axis of whole local days that fits the drawn work.
+
+    The axis starts on the day of the earliest drawn moment, but never before `since`: work that
+    began earlier is cut at the left edge. It ends after the latest Closed day.
     """
     if not lists:
         return Chart([], [])
-    first_day = min(local_day(row.work_start or row.lst.closed_at, tz) for row in lists)
+    first_day = local_day(min(moment for row in lists for moment in _drawn_moments(row)), tz)
     if since is not None:
         first_day = max(first_day, since)
     last_day = max(local_day(row.lst.closed_at, tz) for row in lists)
-    axis = _Axis(local_midnight(first_day, tz), local_midnight(last_day + _DAY, tz), tz)
+    axis = _Axis(min(first_day, last_day), last_day, tz)
 
     rows = []
     for row in lists:
         lst = row.lst
-        span = axis.bar(row.work_start, lst.closed_at, lst.status) if row.work_start else None
+        span = axis.stretch(row.work_start, lst.closed_at, lst.status) if row.work_start else None
         mark = None if span else axis.mark(lst.closed_at, lst.status)
         tasks = [
             TaskRow(
                 item.task,
-                [axis.bar(s.start, s.end, s.outcome, f"{s.actor} · ", _ENDED[s.outcome]) for s in item.stints],
+                [axis.stretch(s.start, s.end, s.outcome, f"{s.actor} · ", _ENDED[s.outcome]) for s in item.stints],
                 [axis.mark(m.at, m.outcome, f"{m.actor} · ") for m in item.markers],
             )
             for item in row.tasks
