@@ -112,6 +112,22 @@ _Avoid_: Done date, completion date
 The local day on which a List became Done or Abandoned. History groups and filters Lists by it. For a Done List it is the same day as its Finished day.
 _Avoid_: End date
 
+**Stint**:
+One continuous period during which a Task was In progress, from its start by one Actor until it became Done or Deferred, another Actor took it over, or its List was closed for the last time. A Task can have several Stints, and has none if it was never started.
+_Avoid_: Bar, segment, duration
+
+**Work span**:
+The period from the start of a List's earliest Stint to the moment the List was closed. A List with no Stints has no Work span. Stints follow their Task on a Move, so a Work span can begin before the List was created.
+_Avoid_: Duration, lifetime
+
+**Day list**:
+The History view that groups closed Lists under their Closed day.
+_Avoid_: Timeline
+
+**Gantt**:
+The History view that draws the same closed Lists on a shared time axis, each with its Work span and the Stints of its Tasks.
+_Avoid_: Timeline, chart
+
 **Missed**:
 An Open List whose Planned day has passed. It stays on that day and also returns to the Backlog as unplanned; nothing moves it automatically.
 _Avoid_: Slipped, late (Overdue concerns the Deadline)
