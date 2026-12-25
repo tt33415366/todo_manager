@@ -19,3 +19,16 @@ def test_agents_md_text_mentions_the_tools_it_relies_on():
 
 def test_finished_hint_points_at_complete_list():
     assert "complete_list" in LIST_FINISHED_HINT
+
+
+def test_follow_ups_are_split_into_decision_tracked_and_note():
+    for text in (RETROSPECTIVE_TEMPLATE, WORKFLOW_TEXT, AGENTS_MD_TEXT):
+        assert "Decision:" in text
+        assert "Tracked as #" in text
+        assert "Note:" in text
+
+
+def test_waiting_tasks_record_who_what_and_when():
+    for text in (WORKFLOW_TEXT, AGENTS_MD_TEXT):
+        assert "who or what it waits on" in text
+        assert "when to check again" in text

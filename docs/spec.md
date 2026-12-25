@@ -34,7 +34,7 @@ Vocabulary is defined in [CONTEXT.md](../CONTEXT.md). Authentication rationale i
 
 - Every List and Task has a Brief (written before work, optional) and a Retrospective (written after), both Markdown.
 - An Agent marking a List `done` must supply a Retrospective. For Tasks it is encouraged, not required. The Human may skip it in the UI.
-- Retrospective template (guidance in tool descriptions only, not validated): **Outcome**, **Deviations** (vs. the Brief, and why), **Lessons**, **Follow-ups**. Follow-ups are text only; nothing is created automatically.
+- Retrospective template (guidance in tool descriptions only, not validated): **Outcome**, **Deviations** (vs. the Brief, and why), **Lessons**, **Follow-ups**. Follow-ups are text only; nothing is created automatically. Each Follow-up is written as `Decision:` (a choice the Human must make, with a recommendation and the latest useful time), `Tracked as #N:` (work already on that List or Task), or `Note:` (anything else). A waiting Task stays open and records who or what it waits on, what is needed, and when to check again.
 
 ## MCP
 
@@ -43,7 +43,7 @@ Vocabulary is defined in [CONTEXT.md](../CONTEXT.md). Authentication rationale i
   - Project: `list_projects`, `create_project`
   - List: `list_lists` (filter by Project and status), `get_list` (includes Tasks), `create_list` (may include Tasks), `update_list` (Brief, Deadline, Project), `complete_list` (Retrospective required), `abandon_list` (reason required), `reopen_list`
   - Task: `add_tasks` (append or insert at a position), `update_task`, `start_task`, `complete_task` (Retrospective optional), `defer_task` (reason required), `reopen_task`, `move_task`, `delete_task`
-- Two workflow texts: the MCP `instructions` field (when to create a List, when to start / complete / defer / abandon, the Retrospective template), and a shorter Agent workflow text offered as a copyable snippet on the setup guide page (the standing rules for `AGENTS.md`: reuse the existing List when resuming, add Tasks when the scope expands, complete after verification, report at the end). Per-tool usage lives in tool descriptions only.
+- Two workflow texts: the MCP `instructions` field (when to create a List, when to start / complete / defer / abandon, the Retrospective template, waiting-Task records, and the three Follow-up kinds), and a shorter Agent workflow text offered as a copyable snippet on the setup guide page (the standing rules for `AGENTS.md`: reuse the existing List when resuming, add Tasks when the scope expands, complete after verification, record a waiting Task, write Follow-ups as Decision / Tracked as / Note, report at the end). Per-tool usage lives in tool descriptions only.
 
 ## Web UI
 

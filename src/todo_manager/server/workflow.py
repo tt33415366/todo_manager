@@ -14,7 +14,9 @@ Workflow:
 context) and the planned Tasks. Lists created without a Project go to the Inbox.
 2. Call start_task when you begin a Task. If a reply contains a notice that someone else is working \
 on it, check with the Human before continuing.
-3. Call complete_task when a Task is finished; add a short Retrospective when you learned something.
+3. Call complete_task when a Task is finished; add a short Retrospective when you learned something. \
+If a Task is waiting, keep it open and record who or what it waits on, what is needed, and when to \
+check again.
 4. If a Task will not be done in this List, call defer_task with a reason. Do not leave stale Tasks open.
 5. When every Task is done or deferred, call complete_list. A Retrospective is required. Use this \
 structure:
@@ -33,8 +35,10 @@ AGENTS_MD_TEXT = """\
 with `create_list` in the matching project (Inbox if none fits). When resuming the same work, update \
 its existing list. Use `add_tasks` when the scope expands.
 - Call `start_task` when starting each task. If another owner is active, coordinate with the user. \
-After verification, call `complete_task` and record the result. For a temporary blocker, record what \
-is needed to resume in the current task. Use `defer_task` with a reason when work moves out of scope.
+After verification, call `complete_task` and record the result. If a Task is waiting, keep it open \
+and record who or what it waits on, what is needed, and when to check again. Use `defer_task` with \
+a reason when work moves out of scope.
 - When every task is complete or deferred, call `complete_list` with Outcome, Deviations, Lessons \
-and Follow-ups. Report the list ID and what was actually verified.
+and Follow-ups. Write each Follow-up as `Decision:`, `Tracked as #N:`, or `Note:`. Report the list \
+ID and what was actually verified.
 """
